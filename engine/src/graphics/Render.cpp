@@ -6,7 +6,17 @@ namespace cass::engine {
 
 namespace {
 Renderer2D *s_activeRenderer = nullptr;
+
+Color unpackRgba(uint32_t rgba) {
+  constexpr float kByteToFloat = 1.0f / 255.0f;
+  return {
+    static_cast<float>((rgba >> 24) & 0xFF) * kByteToFloat,
+    static_cast<float>((rgba >> 16) & 0xFF) * kByteToFloat,
+    static_cast<float>((rgba >> 8) & 0xFF) * kByteToFloat,
+    static_cast<float>(rgba & 0xFF) * kByteToFloat,
+  };
 }
+} // namespace
 
 void Render::BindRenderer(Renderer2D *renderer) { s_activeRenderer = renderer; }
 
@@ -19,8 +29,8 @@ Renderer2D &Render::active() {
   return *s_activeRenderer;
 }
 
-void Render::SetClearColor(const Color &color) {
-  active().setClearColor(color);
+void Render::SetClearColor(uint32_t rgba) {
+  active().setClearColor(unpackRgba(rgba));
 }
 
 void Render::BeginCamera(const Camera2D &camera) { active().setCamera(camera); }
@@ -31,94 +41,99 @@ void Render::PushClipRect(const RectF &rect) { active().pushClipRect(rect); }
 
 void Render::PopClipRect() { active().popClipRect(); }
 
-void Render::Sprite(const SpriteDesc &desc) {
+void Render::Sprite(const SpriteProperties &properties) {
   auto &r = active();
-  TextureHandle tex = desc.texture ? desc.texture : r.getWhiteTexture();
+  TextureHandle tex =
+    properties.texture ? properties.texture : r.getWhiteTexture();
 
-  Vec2 size = desc.size;
+  Vec2 size = properties.size;
   if (size.x <= 0.0f && size.y <= 0.0f) {
     Vec2 texSize = tex->getSize();
-    size.x = texSize.x * std::abs(desc.uv.u1 - desc.uv.u0);
-    size.y = texSize.y * std::abs(desc.uv.v1 - desc.uv.v0);
+    size.x = texSize.x * std::abs(properties.uv.u1 - properties.uv.u0);
+    size.y = texSize.y * std::abs(properties.uv.v1 - properties.uv.v0);
   }
 
-  float u0 = desc.flipX ? desc.uv.u1 : desc.uv.u0;
-  float u1 = desc.flipX ? desc.uv.u0 : desc.uv.u1;
-  float v0 = desc.flipY ? desc.uv.v1 : desc.uv.v0;
-  float v1 = desc.flipY ? desc.uv.v0 : desc.uv.v1;
+  float u0 = properties.flipX ? properties.uv.u1 : properties.uv.u0;
+  float u1 = properties.flipX ? properties.uv.u0 : properties.uv.u1;
+  float v0 = properties.flipY ? properties.uv.v1 : properties.uv.v0;
+  float v1 = properties.flipY ? properties.uv.v0 : properties.uv.v1;
 
   DrawInstanceData inst;
-  inst.pos = desc.position;
+  inst.pos = properties.position;
   inst.size = size;
   inst.uvMin = {u0, v0};
   inst.uvMax = {u1, v1};
-  inst.color = desc.color;
-  inst.pivot = desc.pivot;
-  inst.rotation = desc.rotation;
-  inst.cornerRadius = desc.cornerRadius;
+  inst.color = unpackRgba(properties.color);
+  inst.pivot = properties.pivot;
+  inst.rotation = properties.rotation;
+  inst.cornerRadius = properties.cornerRadius;
   inst.textureIndex = tex->getBindlessIndex();
   inst.mode = static_cast<uint32_t>(RenderMode::Sprite);
 
-  r.submitInstance(inst, desc.layer);
+  r.submitInstance(inst, properties.layer);
 }
 
-void Render::Rect(const RectDesc &desc) {
+void Render::Rectangle(const RectangleProperties &properties) {
   DrawInstanceData inst;
-  inst.pos = desc.position;
-  inst.size = desc.size;
-  inst.color = desc.color;
-  inst.borderColor = desc.borderColor;
-  inst.borderWidth = desc.borderWidth;
-  inst.cornerRadius = desc.cornerRadius;
-  inst.rotation = desc.rotation;
-  inst.pivot = desc.pivot;
+  inst.pos = properties.position;
+  inst.size = properties.size;
+  inst.color = unpackRgba(properties.color);
+  inst.borderColor = unpackRgba(properties.borderColor);
+  inst.borderWidth = properties.borderWidth;
+  inst.cornerRadius = properties.cornerRadius;
+  inst.rotation = properties.rotation;
+  inst.pivot = properties.pivot;
   inst.mode = static_cast<uint32_t>(RenderMode::RectSDF);
 
-  active().submitInstance(inst, desc.layer);
+  active().submitInstance(inst, properties.layer);
 }
 
-void Render::Circle(const CircleDesc &desc) {
+void Render::Circle(const CircleProperties &properties) {
   DrawInstanceData inst;
-  inst.pos = desc.position;
-  inst.size = {desc.radius * 2.0f * desc.scale.x, desc.radius * 2.0f * desc.scale.y};
-  inst.color = desc.color;
-  inst.borderColor = desc.borderColor;
-  inst.borderWidth = desc.borderWidth;
-  inst.pivot = desc.pivot;
+  inst.pos = properties.position;
+  inst.size = {
+    properties.radius * 2.0f * properties.scale.x,
+    properties.radius * 2.0f * properties.scale.y
+  };
+  inst.color = unpackRgba(properties.color);
+  inst.borderColor = unpackRgba(properties.borderColor);
+  inst.borderWidth = properties.borderWidth;
+  inst.pivot = properties.pivot;
   inst.mode = static_cast<uint32_t>(RenderMode::CircleSDF);
 
-  active().submitInstance(inst, desc.layer);
+  active().submitInstance(inst, properties.layer);
 }
 
-void Render::Line(const LineDesc &desc) {
-  Vec2 delta = desc.end - desc.start;
+void Render::Line(const LineProperties &properties) {
+  Vec2 delta = properties.end - properties.start;
   float len = delta.magnitude();
-  if (len <= 0.0f && desc.thickness <= 0.0f) {
+  if (len <= 0.0f && properties.thickness <= 0.0f) {
     return;
   }
-  Vec2 center = (desc.start + desc.end) * 0.5f;
+  Vec2 center = (properties.start + properties.end) * 0.5f;
   float angle = std::atan2(delta.y, delta.x);
 
   DrawInstanceData inst;
   inst.pos = center;
-  inst.size = {len + desc.thickness, desc.thickness};
-  inst.color = desc.color;
+  inst.size = {len + properties.thickness, properties.thickness};
+  inst.color = unpackRgba(properties.color);
   inst.pivot = {0.5f, 0.5f};
   inst.rotation = angle;
-  inst.cornerRadius = desc.thickness * 0.5f;
+  inst.cornerRadius = properties.thickness * 0.5f;
   inst.mode = static_cast<uint32_t>(RenderMode::RectSDF);
 
-  active().submitInstance(inst, desc.layer);
+  active().submitInstance(inst, properties.layer);
 }
 
-void Render::Text(const TextDesc &desc) {
-  if (!desc.font || desc.text.empty()) {
+void Render::Text(const TextProperties &properties) {
+  if (!properties.font || properties.text.empty()) {
     return;
   }
-  desc.font->drawText(
-    active(), desc.text, desc.position, desc.fontSize, desc.color,
-    desc.outlineColor, desc.outlineWidth, desc.maxWidth, desc.lineSpacing,
-    desc.align, desc.layer
+  properties.font->drawText(
+    active(), properties.text, properties.position, properties.fontSize,
+    unpackRgba(properties.color), unpackRgba(properties.outlineColor),
+    properties.outlineWidth, properties.maxWidth, properties.lineSpacing,
+    properties.align, properties.layer
   );
 }
 

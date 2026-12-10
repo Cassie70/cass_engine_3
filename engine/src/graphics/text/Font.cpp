@@ -362,19 +362,29 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
         static_cast<float>(m_face->glyph->advance.x) / (64.0f * refPx);
 
       if (bmp.width > 0 && bmp.rows > 0 && bmp.buffer != nullptr) {
-        std::vector<uint8_t> rgba(static_cast<size_t>(bmp.width) * bmp.rows * 4);
+        std::vector<uint8_t> rgba(
+          static_cast<size_t>(bmp.width) * bmp.rows * 4
+        );
         for (uint32_t y = 0; y < bmp.rows; ++y) {
-          const uint8_t *row = bmp.buffer + static_cast<size_t>(y) * std::abs(bmp.pitch);
+          const uint8_t *row =
+            bmp.buffer + static_cast<size_t>(y) * std::abs(bmp.pitch);
           for (uint32_t x = 0; x < bmp.width; ++x) {
             uint8_t b = row[x * 4 + 0];
             uint8_t g = row[x * 4 + 1];
             uint8_t r = row[x * 4 + 2];
             uint8_t a = row[x * 4 + 3];
-            // Un-premultiply FreeType BGRA so SrcAlpha blending has no dark halos
+            // Un-premultiply FreeType BGRA so SrcAlpha blending has no dark
+            // halos
             if (a > 0 && a < 255) {
-              r = static_cast<uint8_t>(std::min(255, (static_cast<int>(r) * 255) / a));
-              g = static_cast<uint8_t>(std::min(255, (static_cast<int>(g) * 255) / a));
-              b = static_cast<uint8_t>(std::min(255, (static_cast<int>(b) * 255) / a));
+              r = static_cast<uint8_t>(
+                std::min(255, (static_cast<int>(r) * 255) / a)
+              );
+              g = static_cast<uint8_t>(
+                std::min(255, (static_cast<int>(g) * 255) / a)
+              );
+              b = static_cast<uint8_t>(
+                std::min(255, (static_cast<int>(b) * 255) / a)
+              );
             }
             size_t dst = (static_cast<size_t>(y) * bmp.width + x) * 4;
             rgba[dst + 0] = r;
@@ -384,10 +394,12 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
           }
         }
 
-        if (packIntoPages(
-              m_colorPages, TextureFilter::Linear, bmp.width, bmp.rows, rgba,
-              info.atlasTexture, info.uv
-            )) {
+        if (
+          packIntoPages(
+            m_colorPages, TextureFilter::Linear, bmp.width, bmp.rows, rgba,
+            info.atlasTexture, info.uv
+          )
+        ) {
           info.hasVisual = true;
           float left = static_cast<float>(m_face->glyph->bitmap_left) / refPx;
           float top = static_cast<float>(m_face->glyph->bitmap_top) / refPx;
@@ -410,7 +422,9 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
     return nullptr;
   }
 
-  if (FT_Load_Glyph(m_face, glyphIdx, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) != 0) {
+  if (
+    FT_Load_Glyph(m_face, glyphIdx, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) != 0
+  ) {
     return nullptr;
   }
 
@@ -419,8 +433,10 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
 
   FT_BBox cbox{};
   FT_Outline_Get_CBox(&m_face->glyph->outline, &cbox);
-  if (cbox.xMax > cbox.xMin && cbox.yMax > cbox.yMin &&
-      m_face->glyph->outline.n_contours > 0) {
+  if (
+    cbox.xMax > cbox.xMin && cbox.yMax > cbox.yMin &&
+    m_face->glyph->outline.n_contours > 0
+  ) {
     double scale = static_cast<double>(m_atlasGlyphSize) / upem;
     double pad = std::ceil(m_pxRange * 0.5) + 2.0;
 
@@ -429,8 +445,10 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
     double scaledMaxX = static_cast<double>(cbox.xMax) * scale;
     double scaledMaxY = static_cast<double>(cbox.yMax) * scale;
 
-    uint32_t bmpW = static_cast<uint32_t>(std::ceil(scaledMaxX - scaledMinX) + 2.0 * pad);
-    uint32_t bmpH = static_cast<uint32_t>(std::ceil(scaledMaxY - scaledMinY) + 2.0 * pad);
+    uint32_t bmpW =
+      static_cast<uint32_t>(std::ceil(scaledMaxX - scaledMinX) + 2.0 * pad);
+    uint32_t bmpH =
+      static_cast<uint32_t>(std::ceil(scaledMaxY - scaledMinY) + 2.0 * pad);
 
     double translateX = pad - scaledMinX;
     double translateY = pad - scaledMinY;
@@ -439,11 +457,14 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
       m_face, bmpW, bmpH, scale, translateX, translateY, m_pxRange
     );
 
-    if (packIntoPages(
-          m_msdfPages, TextureFilter::Linear, bmpW, bmpH, msdfPixels,
-          info.atlasTexture, info.uv
-        )) {
+    if (
+      packIntoPages(
+        m_msdfPages, TextureFilter::Linear, bmpW, bmpH, msdfPixels,
+        info.atlasTexture, info.uv
+      )
+    ) {
       info.hasVisual = true;
+      info.hasTrueDistance = true;
       double invAtlasPx = 1.0 / static_cast<double>(m_atlasGlyphSize);
       info.planeLeft = static_cast<float>(-translateX * invAtlasPx);
       info.planeBottom = static_cast<float>(-translateY * invAtlasPx);
@@ -453,6 +474,188 @@ const GlyphInfo *Font::getOrCreateGlyph(uint32_t codepoint) {
   }
 
   auto [inserted, _] = m_glyphs.emplace(codepoint, std::move(info));
+  return &inserted->second;
+}
+
+const GlyphInfo *
+Font::getOrCreateGlyphAtSize(uint32_t codepoint, uint32_t pixelSize) {
+  uint64_t key = (static_cast<uint64_t>(pixelSize) << 32) | codepoint;
+  if (auto it = m_sizeGlyphs.find(key); it != m_sizeGlyphs.end()) {
+    return &it->second;
+  }
+  if (m_face == nullptr) {
+    return nullptr;
+  }
+
+  FT_UInt glyphIdx = FT_Get_Char_Index(m_face, codepoint);
+  if (glyphIdx == 0) {
+    return nullptr;
+  }
+
+  GlyphInfo info;
+  info.valid = true;
+  info.ftGlyphIndex = glyphIdx;
+  info.pxRange = m_pxRange;
+
+  float referencePx = static_cast<float>(std::max(pixelSize, 1u));
+  if (m_isScalable) {
+    if (FT_Set_Pixel_Sizes(m_face, 0, pixelSize) != 0) {
+      return nullptr;
+    }
+    if (
+      FT_Load_Glyph(m_face, glyphIdx, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) != 0
+    ) {
+      return nullptr;
+    }
+    info.advance = static_cast<float>(m_face->glyph->metrics.horiAdvance) /
+                   static_cast<float>(m_face->units_per_EM);
+    FT_Set_Pixel_Sizes(m_face, 0, pixelSize);
+  } else {
+    int bestIdx = 0;
+    int bestDiff = std::numeric_limits<int>::max();
+    for (int i = 0; i < m_face->num_fixed_sizes; ++i) {
+      int diff = std::abs(
+        static_cast<int>(m_face->available_sizes[i].height) -
+        static_cast<int>(pixelSize)
+      );
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    if (m_face->num_fixed_sizes > 0) {
+      FT_Select_Size(m_face, bestIdx);
+      referencePx = std::max(
+        static_cast<float>(m_face->available_sizes[bestIdx].height), 1.0f
+      );
+    }
+  }
+
+  bool colorBitmap =
+    FT_HAS_COLOR(m_face) &&
+    FT_Load_Glyph(m_face, glyphIdx, FT_LOAD_COLOR | FT_LOAD_RENDER) == 0 &&
+    m_face->glyph->format == FT_GLYPH_FORMAT_BITMAP &&
+    m_face->glyph->bitmap.pixel_mode == FT_PIXEL_MODE_BGRA;
+  if (!colorBitmap) {
+    if (
+      FT_Load_Glyph(
+        m_face, glyphIdx, FT_LOAD_DEFAULT | FT_LOAD_TARGET_NORMAL
+      ) != 0
+    ) {
+      return nullptr;
+    }
+    if (
+      m_face->glyph->format != FT_GLYPH_FORMAT_BITMAP &&
+      FT_Render_Glyph(m_face->glyph, FT_RENDER_MODE_NORMAL) != 0
+    ) {
+      return nullptr;
+    }
+  }
+
+  FT_GlyphSlot slot = m_face->glyph;
+  if (!m_isScalable) {
+    info.advance = static_cast<float>(slot->advance.x) / (64.0f * referencePx);
+  }
+
+  const FT_Bitmap &bitmap = slot->bitmap;
+  if (bitmap.width > 0 && bitmap.rows > 0 && bitmap.buffer != nullptr) {
+    std::vector<uint8_t> rgba(
+      static_cast<size_t>(bitmap.width) * bitmap.rows * 4, 255
+    );
+    const int pitch = std::abs(bitmap.pitch);
+    for (uint32_t y = 0; y < bitmap.rows; ++y) {
+      uint32_t sourceY = bitmap.pitch >= 0 ? y : bitmap.rows - 1 - y;
+      const uint8_t *row = bitmap.buffer + static_cast<size_t>(sourceY) * pitch;
+      for (uint32_t x = 0; x < bitmap.width; ++x) {
+        size_t dst = (static_cast<size_t>(y) * bitmap.width + x) * 4;
+        if (colorBitmap) {
+          uint8_t b = row[x * 4 + 0];
+          uint8_t g = row[x * 4 + 1];
+          uint8_t r = row[x * 4 + 2];
+          uint8_t a = row[x * 4 + 3];
+          if (a > 0 && a < 255) {
+            r = static_cast<uint8_t>(
+              std::min(255, (static_cast<int>(r) * 255) / a)
+            );
+            g = static_cast<uint8_t>(
+              std::min(255, (static_cast<int>(g) * 255) / a)
+            );
+            b = static_cast<uint8_t>(
+              std::min(255, (static_cast<int>(b) * 255) / a)
+            );
+          }
+          rgba[dst + 0] = r;
+          rgba[dst + 1] = g;
+          rgba[dst + 2] = b;
+          rgba[dst + 3] = a;
+        } else if (bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
+          uint8_t coverage = row[x];
+          if (bitmap.num_grays > 1 && bitmap.num_grays != 256) {
+            coverage = static_cast<uint8_t>(
+              static_cast<uint32_t>(coverage) * 255 /
+              (static_cast<uint32_t>(bitmap.num_grays) - 1)
+            );
+          }
+          rgba[dst + 3] = coverage;
+        } else if (bitmap.pixel_mode == FT_PIXEL_MODE_MONO) {
+          rgba[dst + 3] = (row[x >> 3] & (0x80 >> (x & 7))) != 0 ? 255 : 0;
+        } else {
+          return nullptr;
+        }
+      }
+    }
+
+    uint32_t paddedWidth = bitmap.width + 2;
+    uint32_t paddedHeight = bitmap.rows + 2;
+    std::vector<uint8_t> paddedRgba(
+      static_cast<size_t>(paddedWidth) * paddedHeight * 4, 0
+    );
+    for (uint32_t y = 0; y < paddedHeight; ++y) {
+      uint32_t sourceY = static_cast<uint32_t>(std::clamp(
+        static_cast<int>(y) - 1, 0, static_cast<int>(bitmap.rows) - 1
+      ));
+      for (uint32_t x = 0; x < paddedWidth; ++x) {
+        uint32_t sourceX = static_cast<uint32_t>(std::clamp(
+          static_cast<int>(x) - 1, 0, static_cast<int>(bitmap.width) - 1
+        ));
+        size_t src =
+          (static_cast<size_t>(sourceY) * bitmap.width + sourceX) * 4;
+        size_t dst = (static_cast<size_t>(y) * paddedWidth + x) * 4;
+        paddedRgba[dst + 0] = rgba[src + 0];
+        paddedRgba[dst + 1] = rgba[src + 1];
+        paddedRgba[dst + 2] = rgba[src + 2];
+        bool isPadding =
+          x == 0 || y == 0 || x == paddedWidth - 1 || y == paddedHeight - 1;
+        paddedRgba[dst + 3] = isPadding ? 0 : rgba[src + 3];
+      }
+    }
+
+    if (
+      packIntoPages(
+        m_colorPages, TextureFilter::Linear, paddedWidth, paddedHeight,
+        paddedRgba, info.atlasTexture, info.uv
+      )
+    ) {
+      Vec2 atlasSize = info.atlasTexture->getSize();
+      info.uv.u0 += 1.0f / atlasSize.x;
+      info.uv.v0 += 1.0f / atlasSize.y;
+      info.uv.u1 -= 1.0f / atlasSize.x;
+      info.uv.v1 -= 1.0f / atlasSize.y;
+      info.hasVisual = true;
+      info.isColorBitmap = colorBitmap;
+      info.isCoverageBitmap = !colorBitmap;
+      float left = static_cast<float>(slot->bitmap_left) / referencePx;
+      float top = static_cast<float>(slot->bitmap_top) / referencePx;
+      float width = static_cast<float>(bitmap.width) / referencePx;
+      float height = static_cast<float>(bitmap.rows) / referencePx;
+      info.planeLeft = left;
+      info.planeTop = top;
+      info.planeRight = left + width;
+      info.planeBottom = top - height;
+    }
+  }
+
+  auto [inserted, _] = m_sizeGlyphs.emplace(key, std::move(info));
   return &inserted->second;
 }
 
@@ -469,6 +672,28 @@ Font::ResolvedGlyph Font::resolveCodepoint(uint32_t codepoint) {
   return {};
 }
 
+Font::ResolvedGlyph
+Font::resolveCodepointAtSize(uint32_t codepoint, uint32_t pixelSize) {
+  if (m_face != nullptr) {
+    if (const GlyphInfo *g = getOrCreateGlyphAtSize(codepoint, pixelSize)) {
+      return {g, this};
+    }
+    if (const GlyphInfo *g = getOrCreateGlyph(codepoint)) {
+      return {g, this};
+    }
+  } else if (const GlyphInfo *g = getOrCreateGlyph(codepoint)) {
+    return {g, this};
+  }
+
+  for (auto &fb : m_fallbacks) {
+    auto res = fb->resolveCodepointAtSize(codepoint, pixelSize);
+    if (res.glyph != nullptr) {
+      return res;
+    }
+  }
+  return {};
+}
+
 float Font::getKerning(
   uint32_t leftCp, uint32_t rightCp, const ResolvedGlyph &left,
   const ResolvedGlyph &right
@@ -478,14 +703,17 @@ float Font::getKerning(
   }
   Font *owner = left.ownerFont;
   uint64_t key = kerningKey(leftCp, rightCp);
-  if (auto it = owner->m_kerningCache.find(key);
-      it != owner->m_kerningCache.end()) {
+  if (
+    auto it = owner->m_kerningCache.find(key); it != owner->m_kerningCache.end()
+  ) {
     return it->second;
   }
 
   float kernEm = 0.0f;
-  if (owner->m_face != nullptr && FT_HAS_KERNING(owner->m_face) &&
-      owner->m_isScalable && owner->m_face->units_per_EM > 0) {
+  if (
+    owner->m_face != nullptr && FT_HAS_KERNING(owner->m_face) &&
+    owner->m_isScalable && owner->m_face->units_per_EM > 0
+  ) {
     FT_Vector delta{};
     FT_Get_Kerning(
       owner->m_face, left.glyph->ftGlyphIndex, right.glyph->ftGlyphIndex,
@@ -506,6 +734,7 @@ void Font::drawText(
   if (text.empty() || fontSize <= 0.0f) {
     return;
   }
+  uint32_t pixelSize = std::max(1u, static_cast<uint32_t>(fontSize + 0.5f));
 
   struct PositionedGlyph {
     ResolvedGlyph resolved;
@@ -550,24 +779,26 @@ void Font::drawText(
     }
 
     if (cp == '\t') {
-      ResolvedGlyph space = resolveCodepoint(' ');
-      float tabAdv = (space.glyph ? space.glyph->advance : 0.25f) * 4.0f * fontSize;
+      ResolvedGlyph space = resolveCodepointAtSize(' ', pixelSize);
+      float tabAdv =
+        (space.glyph ? space.glyph->advance : 0.25f) * 4.0f * fontSize;
       penX += tabAdv;
       prevCp = 0;
       prevResolved = {};
       continue;
     }
 
-    ResolvedGlyph rg = resolveCodepoint(cp);
+    ResolvedGlyph rg = resolveCodepointAtSize(cp, pixelSize);
     if (rg.glyph == nullptr) {
-      rg = resolveCodepoint('?');
+      rg = resolveCodepointAtSize('?', pixelSize);
       if (rg.glyph == nullptr) {
         continue;
       }
     }
 
-    float kern =
-      (prevCp != 0) ? getKerning(prevCp, cp, prevResolved, rg) * fontSize : 0.0f;
+    float kern = (prevCp != 0)
+                   ? getKerning(prevCp, cp, prevResolved, rg) * fontSize
+                   : 0.0f;
     float adv = rg.glyph->advance * fontSize;
 
     if (cp == ' ') {
@@ -602,12 +833,14 @@ void Font::drawText(
     penX += kern;
 
     if (rg.glyph->hasVisual) {
-      laidOut.push_back(PositionedGlyph{
-        .resolved = rg,
-        .x = penX,
-        .y = baselineY,
-        .lineIndex = currentLine,
-      });
+      laidOut.push_back(
+        PositionedGlyph{
+          .resolved = rg,
+          .x = penX,
+          .y = baselineY,
+          .lineIndex = currentLine,
+        }
+      );
     }
 
     penX += adv;
@@ -646,11 +879,16 @@ void Font::drawText(
       // Preserve emoji colors while respecting caller alpha
       inst.color = {1.0f, 1.0f, 1.0f, color.a};
       inst.mode = static_cast<uint32_t>(RenderMode::Sprite);
+    } else if (g->isCoverageBitmap) {
+      inst.color = color;
+      inst.borderColor = outlineColor;
+      inst.borderWidth = outlineWidth;
+      inst.mode = static_cast<uint32_t>(RenderMode::BitmapText);
     } else {
       inst.color = color;
       inst.borderColor = outlineColor;
       inst.borderWidth = outlineWidth;
-      inst.pxRange = g->pxRange;
+      inst.pxRange = g->hasTrueDistance ? -g->pxRange : g->pxRange;
       inst.mode = static_cast<uint32_t>(RenderMode::MSDFText);
     }
 
@@ -697,8 +935,9 @@ Vec2 Font::measureText(
     if (rg.glyph == nullptr) {
       continue;
     }
-    float kern =
-      (prevCp != 0) ? getKerning(prevCp, cp, prevResolved, rg) * fontSize : 0.0f;
+    float kern = (prevCp != 0)
+                   ? getKerning(prevCp, cp, prevResolved, rg) * fontSize
+                   : 0.0f;
     float adv = rg.glyph->advance * fontSize;
     if (maxWidth > 0.0f && penX + kern + adv > maxWidth && penX > 0.0f) {
       maxLineW = std::max(maxLineW, penX);

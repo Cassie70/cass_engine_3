@@ -23,6 +23,7 @@ enum class RenderMode : uint32_t {
   RectSDF = 1,
   CircleSDF = 2,
   MSDFText = 3,
+  BitmapText = 4,
 };
 
 struct alignas(16) DrawInstanceData {

@@ -155,8 +155,7 @@ struct EdgeSegment {
     }
 
     Vec2d epDir0 = direction(0.0);
-    double minDist =
-      (cross2(epDir0, qa) >= 0.0 ? 1.0 : -1.0) * qa.magnitude();
+    double minDist = (cross2(epDir0, qa) >= 0.0 ? 1.0 : -1.0) * qa.magnitude();
     outParam = -(qa.dot(epDir0)) / std::max(epDir0.dot(epDir0), 1e-18);
 
     Vec2d epDir1 = direction(1.0);
@@ -226,8 +225,8 @@ struct EdgeSegment {
       return 0;
     }
 
-    // Quadratic: (p0.y - 2*p1.y + p2.y) t^2 + 2*(p1.y - p0.y) t + (p0.y - y) = 0
-    // Subdivide into 4 linear chords for rock-solid scanline winding
+    // Quadratic: (p0.y - 2*p1.y + p2.y) t^2 + 2*(p1.y - p0.y) t + (p0.y - y) =
+    // 0 Subdivide into 4 linear chords for rock-solid scanline winding
     int winding = 0;
     Vec2d prev = p[0];
     for (int i = 1; i <= 4; ++i) {
@@ -257,7 +256,9 @@ struct OutlineBuilder {
   double scale = 1.0;
 
   Vec2d toScaled(const FT_Vector *v) const {
-    return Vec2d(static_cast<double>(v->x) * scale, static_cast<double>(v->y) * scale);
+    return Vec2d(
+      static_cast<double>(v->x) * scale, static_cast<double>(v->y) * scale
+    );
   }
 
   static int moveTo(const FT_Vector *to, void *user) {
@@ -281,7 +282,8 @@ struct OutlineBuilder {
     return 0;
   }
 
-  static int conicTo(const FT_Vector *control, const FT_Vector *to, void *user) {
+  static int
+  conicTo(const FT_Vector *control, const FT_Vector *to, void *user) {
     auto *b = static_cast<OutlineBuilder *>(user);
     Vec2d c = b->toScaled(control);
     Vec2d p2 = b->toScaled(to);
@@ -381,10 +383,14 @@ void colorContours(std::vector<Contour> &contours) {
       size_t start = corners[0];
       for (size_t k = 0; k < n; ++k) {
         size_t idx = (start + k) % n;
-        if (k > 0 && cornerIdx + 1 < corners.size() && idx == corners[cornerIdx + 1]) {
+        if (
+          k > 0 && cornerIdx + 1 < corners.size() &&
+          idx == corners[cornerIdx + 1]
+        ) {
           ++cornerIdx;
           colorIdx = (colorIdx + 1) % 3;
-          // Ensure last segment before wrapping doesn't match first segment color
+          // Ensure last segment before wrapping doesn't match first segment
+          // color
           if (cornerIdx + 1 == corners.size() && colorIdx == 0) {
             colorIdx = 2;
           }
@@ -440,7 +446,8 @@ std::vector<uint8_t> MsdfGenerator::generateFromFace(
     (orientation == FT_ORIENTATION_POSTSCRIPT) ? -1.0 : 1.0;
 
   for (uint32_t py = 0; py < height; ++py) {
-    // Image top row (py = 0) corresponds to top of glyph (highest Y in font space)
+    // Image top row (py = 0) corresponds to top of glyph (highest Y in font
+    // space)
     double fy = static_cast<double>(height - 1 - py) + 0.5 - translateY;
     for (uint32_t px = 0; px < width; ++px) {
       double fx = static_cast<double>(px) + 0.5 - translateX;
@@ -481,15 +488,15 @@ std::vector<uint8_t> MsdfGenerator::generateFromFace(
         }
       }
 
-      double dR =
-        edgeR ? orientationSign * edgeR->distanceToPseudoDistance(minR, p, paramR)
-              : -pxRange;
-      double dG =
-        edgeG ? orientationSign * edgeG->distanceToPseudoDistance(minG, p, paramG)
-              : -pxRange;
-      double dB =
-        edgeB ? orientationSign * edgeB->distanceToPseudoDistance(minB, p, paramB)
-              : -pxRange;
+      double dR = edgeR ? orientationSign *
+                            edgeR->distanceToPseudoDistance(minR, p, paramR)
+                        : -pxRange;
+      double dG = edgeG ? orientationSign *
+                            edgeG->distanceToPseudoDistance(minG, p, paramG)
+                        : -pxRange;
+      double dB = edgeB ? orientationSign *
+                            edgeB->distanceToPseudoDistance(minB, p, paramB)
+                        : -pxRange;
       bool inside = (winding != 0);
       double dA = inside ? std::abs(minTrue.dist) : -std::abs(minTrue.dist);
 

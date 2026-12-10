@@ -11,9 +11,7 @@ namespace cass::engine {
 
 class Application {
 protected:
-  virtual void onInit() {}
   virtual void onUpdate(float deltaTime) {}
-  virtual void onRender() {}
 
 public:
   Window window;

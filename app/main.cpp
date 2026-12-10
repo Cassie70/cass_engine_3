@@ -1,38 +1,30 @@
+#include "graphics/Render.hpp"
 #include <Application.hpp>
-#include <array>
-#include <cmath>
-#include <cstdint>
 #include <exception>
 #include <filesystem>
-#include <format>
 #include <iostream>
 
 using namespace cass::engine;
 
 class App : public Application {
+private:
   TextureHandle m_spriteTex;
   FontHandle m_uiFont;
   Camera2D m_camera;
   float m_time = 0.0f;
 
-  void onInit() override {
-    Render::SetClearColor(Color::FromHex(0x141722FF));
+  float m_TimeAccumulator = 0.0f;
+  int m_FrameCount = 0;
+  std::string title;
 
-    // Create a procedural 64x64 sprite texture (checker + gradient)
-    constexpr uint32_t kSize = 64;
-    std::array<uint8_t, kSize * kSize * 4> pixels{};
-    for (uint32_t y = 0; y < kSize; ++y) {
-      for (uint32_t x = 0; x < kSize; ++x) {
-        bool checker = ((x / 8) + (y / 8)) % 2 == 0;
-        size_t idx = (static_cast<size_t>(y) * kSize + x) * 4;
-        pixels[idx + 0] = static_cast<uint8_t>(checker ? 240 : 80);
-        pixels[idx + 1] = static_cast<uint8_t>((x * 255) / kSize);
-        pixels[idx + 2] = static_cast<uint8_t>((y * 255) / kSize);
-        pixels[idx + 3] = 255;
-      }
-    }
-    m_spriteTex =
-      Render::CreateTexture(kSize, kSize, pixels.data(), TextureFilter::Nearest);
+public:
+  App(const WindowProperties &props) : Application(props) {
+
+    title = props.title;
+
+    Render::SetClearColor(0x141722FF);
+
+    m_spriteTex = Render::LoadTexture("assets/thumb.jpg");
 
     // Load system font + color emoji fallback if available
     const std::filesystem::path winUiFont = "C:/Windows/Fonts/segoeui.ttf";
@@ -45,65 +37,27 @@ class App : public Application {
     }
   }
 
+private:
   void onUpdate(float deltaTime) override {
-    m_time += deltaTime;
-    Vec2 vp = Render::GetViewportSize();
-    m_camera.offset = {vp.x * 0.5f, vp.y * 0.5f};
-    m_camera.position = {std::cos(m_time * 0.6f) * 60.0f, std::sin(m_time * 0.6f) * 30.0f};
-    m_camera.zoom = 1.0f + 0.08f * std::sin(m_time * 1.2f);
-  }
 
-  void onRender() override {
     // --- World Space (Game) ---
     Render::BeginCamera(m_camera);
 
-    Render::Rect({
-      .position = {-220.0f, -140.0f},
-      .size = {440.0f, 280.0f},
-      .color = Color::FromHex(0x1E2436FF),
-      .borderColor = Color::FromHex(0x3B486BFF),
-      .borderWidth = 2.0f,
-      .cornerRadius = 18.0f,
-      .layer = 0.0f,
-    });
-
     Render::Sprite({
-      .position = {0.0f, 0.0f},
-      .size = {96.0f, 96.0f},
-      .uv = {},
+      .position = {0, 0},
+      .size = {100, 100},
       .texture = m_spriteTex,
-      .color = Color::White(),
-      .rotation = m_time,
-      .pivot = {0.5f, 0.5f},
-      .cornerRadius = 12.0f,
-      .layer = 1.0f,
-    });
-
-    Render::Circle({
-      .position = {-130.0f, 0.0f},
-      .radius = 40.0f,
-      .color = Color::FromHex(0xFF6B6BFF),
-      .borderColor = Color::White(),
-      .borderWidth = 3.0f,
-      .layer = 1.0f,
-    });
-
-    Render::Line({
-      .start = {-130.0f, 0.0f},
-      .end = {130.0f, std::sin(m_time * 2.0f) * 60.0f},
-      .thickness = 4.0f,
-      .color = Color::FromHex(0x4ECDC4FF),
-      .layer = 0.5f,
+      .pivot = {0.5, 0.5},
     });
 
     Render::EndCamera();
 
     // --- Screen Space (UI) ---
-    Render::Rect({
+    Render::Rectangle({
       .position = {20.0f, 20.0f},
       .size = {420.0f, 110.0f},
-      .color = {0.07f, 0.09f, 0.13f, 0.88f},
-      .borderColor = Color::FromHex(0x5B7CFAFF),
+      .color = 0x121724E0,
+      .borderColor = 0x5B7CFAFF,
       .borderWidth = 2.0f,
       .cornerRadius = 14.0f,
       .layer = 10.0f,
@@ -113,11 +67,11 @@ class App : public Application {
       auto stats = Render::GetStats();
       Render::Text({
         .font = m_uiFont,
-        .text = "Cass Engine 2D - Vulkan 1.4 🚀",
+        .text = "Cass Engine 2D - Vulkan 1.4 🚀 ñññ",
         .position = {38.0f, 34.0f},
         .fontSize = 26.0f,
-        .color = Color::White(),
-        .outlineColor = Color::Black(),
+        .color = 0xFFFFFFFF,
+        .outlineColor = 0x000000FF,
         .outlineWidth = 1.5f,
         .layer = 11.0f,
       });
@@ -125,19 +79,34 @@ class App : public Application {
       Render::Text({
         .font = m_uiFont,
         .text = std::format(
-          "Batches (DrawCalls): {} | Instances: {}",
-          stats.drawCalls, stats.instanceCount
+          "Batches (DrawCalls): {} | Instances: {}", stats.drawCalls,
+          stats.instanceCount
         ),
         .position = {38.0f, 76.0f},
         .fontSize = 18.0f,
-        .color = Color::FromHex(0xA6B5D9FF),
+        .color = 0xA6B5D9FF,
         .layer = 11.0f,
       });
     }
+
+    showInfo(deltaTime);
   }
 
-public:
-  explicit App(const WindowProperties &props) : Application(props) {}
+  void showInfo(float deltaTime) {
+    m_TimeAccumulator += deltaTime;
+    m_FrameCount++;
+
+    if (m_TimeAccumulator >= 1.0f) {
+      int fps = m_FrameCount;
+
+      std::string newTitle = title + " | FPS: " + std::to_string(fps);
+
+      Application::window.setTitle(newTitle);
+
+      m_FrameCount = 0;
+      m_TimeAccumulator = 0.0f;
+    }
+  }
 };
 
 int main() {

@@ -18,19 +18,10 @@ struct Color {
 
   constexpr Vec4 toVec4() const { return Vec4(r, g, b, a); }
 
-  static constexpr Color White() { return {1.0f, 1.0f, 1.0f, 1.0f}; }
-  static constexpr Color Black() { return {0.0f, 0.0f, 0.0f, 1.0f}; }
-  static constexpr Color Red() { return {1.0f, 0.0f, 0.0f, 1.0f}; }
-  static constexpr Color Green() { return {0.0f, 1.0f, 0.0f, 1.0f}; }
-  static constexpr Color Blue() { return {0.0f, 0.0f, 1.0f, 1.0f}; }
-  static constexpr Color Yellow() { return {1.0f, 1.0f, 0.0f, 1.0f}; }
-  static constexpr Color Cyan() { return {0.0f, 1.0f, 1.0f, 1.0f}; }
-  static constexpr Color Magenta() { return {1.0f, 0.0f, 1.0f, 1.0f}; }
   static constexpr Color Transparent() { return {0.0f, 0.0f, 0.0f, 0.0f}; }
 
-  static constexpr Color FromRGBA8(
-    uint8_t r8, uint8_t g8, uint8_t b8, uint8_t a8 = 255
-  ) {
+  static constexpr Color
+  FromRGBA8(uint8_t r8, uint8_t g8, uint8_t b8, uint8_t a8 = 255) {
     return {
       static_cast<float>(r8) / 255.0f,
       static_cast<float>(g8) / 255.0f,

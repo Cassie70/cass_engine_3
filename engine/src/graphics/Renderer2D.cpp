@@ -7,7 +7,6 @@
 #include <array>
 #include <cstring>
 #include <fstream>
-#include <limits>
 #include <stdexcept>
 
 namespace cass::engine {
@@ -15,6 +14,11 @@ namespace cass::engine {
 namespace {
 
 constexpr uint32_t kInitialInstanceCapacity = 16384;
+
+struct DrawPushConstants {
+  Mat4 viewProj;
+  uint32_t instanceOffset;
+};
 
 std::vector<char> readBinaryFile(const std::filesystem::path &path) {
   std::ifstream file(path, std::ios::ate | std::ios::binary);
@@ -77,7 +81,7 @@ void Renderer2D::createPipeline() {
   vk::PushConstantRange pushRange{
     .stageFlags = vk::ShaderStageFlagBits::eVertex,
     .offset = 0,
-    .size = sizeof(Mat4),
+    .size = sizeof(DrawPushConstants),
   };
 
   vk::PipelineLayoutCreateInfo layoutInfo{
@@ -88,8 +92,9 @@ void Renderer2D::createPipeline() {
   };
   m_pipelineLayout = vk::raii::PipelineLayout(m_ctx.getDevice(), layoutInfo);
 
-  auto shaderCode =
-    readBinaryFile(std::filesystem::path(CASS_SHADER_DIRECTORY) / "renderer2d.spv");
+  auto shaderCode = readBinaryFile(
+    std::filesystem::path(CASS_SHADER_DIRECTORY) / "renderer2d.spv"
+  );
   vk::ShaderModuleCreateInfo moduleInfo{
     .codeSize = shaderCode.size(),
     .pCode = reinterpret_cast<const uint32_t *>(shaderCode.data()),
@@ -294,12 +299,14 @@ void Renderer2D::beginFrame() {
     static_cast<float>(ext.width), static_cast<float>(ext.height)
   );
 
-  m_batches.push_back(DrawBatch{
-    .viewProj = m_currentViewProj,
-    .scissor = currentScissor(),
-    .startIndex = 0,
-    .count = 0,
-  });
+  m_batches.push_back(
+    DrawBatch{
+      .viewProj = m_currentViewProj,
+      .scissor = currentScissor(),
+      .startIndex = 0,
+      .count = 0,
+    }
+  );
 }
 
 void Renderer2D::startNewBatchIfNeeded() {
@@ -319,12 +326,14 @@ void Renderer2D::startNewBatchIfNeeded() {
     }
   }
 
-  m_batches.push_back(DrawBatch{
-    .viewProj = m_currentViewProj,
-    .scissor = scissor,
-    .startIndex = static_cast<uint32_t>(m_submitted.size()),
-    .count = 0,
-  });
+  m_batches.push_back(
+    DrawBatch{
+      .viewProj = m_currentViewProj,
+      .scissor = scissor,
+      .startIndex = static_cast<uint32_t>(m_submitted.size()),
+      .count = 0,
+    }
+  );
 }
 
 void Renderer2D::setCamera(const Camera2D &camera) {
@@ -393,11 +402,13 @@ void Renderer2D::submitInstance(const DrawInstanceData &data, float layer) {
   batch.lastLayer = layer;
   batch.count += 1;
 
-  m_submitted.push_back(SubmittedInstance{
-    .data = data,
-    .layer = layer,
-    .order = static_cast<uint32_t>(m_submitted.size()),
-  });
+  m_submitted.push_back(
+    SubmittedInstance{
+      .data = data,
+      .layer = layer,
+      .order = static_cast<uint32_t>(m_submitted.size()),
+    }
+  );
 }
 
 void Renderer2D::handleSwapchainResize() {
@@ -470,12 +481,15 @@ void Renderer2D::endFrameAndPresent() {
     auto beginIt = m_submitted.begin() + batch.startIndex;
     auto endIt = beginIt + batch.count;
     if (batch.needsSort) {
-      std::sort(beginIt, endIt, [](const SubmittedInstance &a, const SubmittedInstance &b) {
-        if (a.layer != b.layer) {
-          return a.layer < b.layer;
+      std::sort(
+        beginIt, endIt,
+        [](const SubmittedInstance &a, const SubmittedInstance &b) {
+          if (a.layer != b.layer) {
+            return a.layer < b.layer;
+          }
+          return a.order < b.order;
         }
-        return a.order < b.order;
-      });
+      );
     }
     for (uint32_t i = 0; i < batch.count; ++i) {
       m_packedInstances[batch.startIndex + i] =
@@ -598,15 +612,21 @@ void Renderer2D::recordCommandBuffer(
 
   uint32_t drawCalls = 0;
   for (const auto &batch : m_batches) {
-    if (batch.count == 0 || batch.scissor.extent.width == 0 ||
-        batch.scissor.extent.height == 0) {
+    if (
+      batch.count == 0 || batch.scissor.extent.width == 0 ||
+      batch.scissor.extent.height == 0
+    ) {
       continue;
     }
     cmd.setScissor(0, batch.scissor);
-    cmd.pushConstants<Mat4>(
-      *m_pipelineLayout, vk::ShaderStageFlagBits::eVertex, 0, batch.viewProj
+    DrawPushConstants pushConstants{
+      .viewProj = batch.viewProj,
+      .instanceOffset = batch.startIndex,
+    };
+    cmd.pushConstants<DrawPushConstants>(
+      *m_pipelineLayout, vk::ShaderStageFlagBits::eVertex, 0, pushConstants
     );
-    cmd.draw(6, batch.count, 0, batch.startIndex);
+    cmd.draw(6, batch.count, 0, 0);
     ++drawCalls;
   }
 
@@ -614,9 +634,8 @@ void Renderer2D::recordCommandBuffer(
 
   transitionSwapchainImage(
     cmd, swapImage, vk::ImageLayout::eColorAttachmentOptimal,
-    vk::ImageLayout::ePresentSrcKHR,
-    vk::AccessFlagBits2::eColorAttachmentWrite, {},
-    vk::PipelineStageFlagBits2::eColorAttachmentOutput,
+    vk::ImageLayout::ePresentSrcKHR, vk::AccessFlagBits2::eColorAttachmentWrite,
+    {}, vk::PipelineStageFlagBits2::eColorAttachmentOutput,
     vk::PipelineStageFlagBits2::eBottomOfPipe
   );
 

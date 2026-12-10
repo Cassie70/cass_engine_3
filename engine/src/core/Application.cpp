@@ -16,13 +16,11 @@ Application::Application(const WindowProperties &properties)
 Application::~Application() { Render::BindRenderer(nullptr); }
 
 void Application::run() {
-  onInit();
 
   while (!window.shouldClose()) {
     window.update();
     m_renderer.beginFrame();
     onUpdate(Time::GetDeltaTime());
-    onRender();
     m_renderer.endFrameAndPresent();
   }
 

@@ -7,16 +7,16 @@
 #include "vulkan/Texture.hpp"
 #include <cstdint>
 #include <filesystem>
-#include <string_view>
 
 namespace cass::engine {
 
-struct SpriteDesc {
+// Packed color format: 0xRRGGBBAA.
+struct SpriteProperties {
   Vec2 position{0.0f, 0.0f};
   Vec2 size{0.0f, 0.0f};
   UVRect uv{};
   TextureHandle texture{};
-  Color color{};
+  uint32_t color = 0xFFFFFFFF;
   float rotation = 0.0f;
   Vec2 pivot{0.0f, 0.0f};
   float cornerRadius = 0.0f;
@@ -25,11 +25,11 @@ struct SpriteDesc {
   float layer = 0.0f;
 };
 
-struct RectDesc {
+struct RectangleProperties {
   Vec2 position{0.0f, 0.0f};
   Vec2 size{100.0f, 100.0f};
-  Color color{};
-  Color borderColor{0.0f, 0.0f, 0.0f, 0.0f};
+  uint32_t color = 0xFFFFFFFF;
+  uint32_t borderColor = 0x00000000;
   float borderWidth = 0.0f;
   float cornerRadius = 0.0f;
   float rotation = 0.0f;
@@ -37,32 +37,32 @@ struct RectDesc {
   float layer = 0.0f;
 };
 
-struct CircleDesc {
+struct CircleProperties {
   Vec2 position{0.0f, 0.0f};
   float radius = 50.0f;
   Vec2 scale{1.0f, 1.0f};
-  Color color{};
-  Color borderColor{0.0f, 0.0f, 0.0f, 0.0f};
+  uint32_t color = 0xFFFFFFFF;
+  uint32_t borderColor = 0x00000000;
   float borderWidth = 0.0f;
   Vec2 pivot{0.5f, 0.5f};
   float layer = 0.0f;
 };
 
-struct LineDesc {
+struct LineProperties {
   Vec2 start{0.0f, 0.0f};
   Vec2 end{100.0f, 100.0f};
   float thickness = 2.0f;
-  Color color{};
+  uint32_t color = 0xFFFFFFFF;
   float layer = 0.0f;
 };
 
-struct TextDesc {
+struct TextProperties {
   FontHandle font{};
   std::string_view text{};
   Vec2 position{0.0f, 0.0f};
   float fontSize = 32.0f;
-  Color color{};
-  Color outlineColor{0.0f, 0.0f, 0.0f, 0.0f};
+  uint32_t color = 0xFFFFFFFF;
+  uint32_t outlineColor = 0x00000000;
   float outlineWidth = 0.0f;
   float maxWidth = 0.0f;
   float lineSpacing = 1.0f;
@@ -74,17 +74,17 @@ class Render {
 public:
   static void BindRenderer(Renderer2D *renderer);
 
-  static void SetClearColor(const Color &color);
+  static void SetClearColor(uint32_t rgba);
   static void BeginCamera(const Camera2D &camera);
   static void EndCamera();
   static void PushClipRect(const RectF &rect);
   static void PopClipRect();
 
-  static void Sprite(const SpriteDesc &desc);
-  static void Rect(const RectDesc &desc);
-  static void Circle(const CircleDesc &desc);
-  static void Line(const LineDesc &desc);
-  static void Text(const TextDesc &desc);
+  static void Sprite(const SpriteProperties &desc);
+  static void Rectangle(const RectangleProperties &desc);
+  static void Circle(const CircleProperties &desc);
+  static void Line(const LineProperties &desc);
+  static void Text(const TextProperties &desc);
 
   static TextureHandle LoadTexture(
     const std::filesystem::path &path,

@@ -22,6 +22,8 @@ struct GlyphInfo {
   bool valid = false;
   bool hasVisual = false;
   bool isColorBitmap = false;
+  bool isCoverageBitmap = false;
+  bool hasTrueDistance = false;
   uint32_t ftGlyphIndex = 0;
 
   // Normalized to 1.0 em (Y up in font space, converted on draw)
@@ -43,14 +45,14 @@ public:
   Font(const Font &) = delete;
   Font &operator=(const Font &) = delete;
 
-  /// Loads a TTF/OTF/TTC font with FreeType and generates MSDF / Color Emoji
-  /// glyphs dynamically on demand into GPU texture atlases.
+  /// Loads a TTF/OTF/TTC font and caches rasterized glyphs per requested size.
   static std::shared_ptr<Font> LoadFromFile(
     Renderer2D &renderer, const std::filesystem::path &ttfPath,
     float atlasGlyphSize = 48.0f, float pxRange = 6.0f
   );
 
-  /// Loads a pre-generated msdf-atlas-gen JSON + PNG atlas using cass::Json and stb_image.
+  /// Loads a pre-generated msdf-atlas-gen JSON + PNG atlas using cass::Json and
+  /// stb_image.
   static std::shared_ptr<Font> LoadFromAtlas(
     Renderer2D &renderer, const std::filesystem::path &jsonPath,
     const std::filesystem::path &pngPath
@@ -104,14 +106,21 @@ private:
   std::vector<AtlasPage> m_msdfPages;
   std::vector<AtlasPage> m_colorPages;
   std::unordered_map<uint32_t, GlyphInfo> m_glyphs;
+  std::unordered_map<uint64_t, GlyphInfo> m_sizeGlyphs;
   std::unordered_map<uint64_t, float> m_kerningCache;
   std::vector<std::shared_ptr<Font>> m_fallbacks;
 
   explicit Font(Renderer2D &renderer);
 
   ResolvedGlyph resolveCodepoint(uint32_t codepoint);
+  ResolvedGlyph resolveCodepointAtSize(uint32_t codepoint, uint32_t pixelSize);
   const GlyphInfo *getOrCreateGlyph(uint32_t codepoint);
-  float getKerning(uint32_t leftCp, uint32_t rightCp, const ResolvedGlyph &left, const ResolvedGlyph &right);
+  const GlyphInfo *
+  getOrCreateGlyphAtSize(uint32_t codepoint, uint32_t pixelSize);
+  float getKerning(
+    uint32_t leftCp, uint32_t rightCp, const ResolvedGlyph &left,
+    const ResolvedGlyph &right
+  );
 
   bool packIntoPages(
     std::vector<AtlasPage> &pages, TextureFilter filter, uint32_t w, uint32_t h,
