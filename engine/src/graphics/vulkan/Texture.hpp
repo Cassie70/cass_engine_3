@@ -1,0 +1,85 @@
+#pragma once
+
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include "graphics/Types.hpp"
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <vulkan/vulkan_raii.hpp>
+
+namespace cass::engine {
+
+class VulkanContext;
+class TextureRegistry;
+
+enum class TextureFilter { Linear, Nearest };
+enum class TextureWrap { ClampToEdge, Repeat };
+
+class Texture {
+public:
+  ~Texture();
+
+  Texture(const Texture &) = delete;
+  Texture &operator=(const Texture &) = delete;
+  Texture(Texture &&) = delete;
+  Texture &operator=(Texture &&) = delete;
+
+  static std::shared_ptr<Texture> LoadFromFile(
+    const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
+    const std::filesystem::path &path,
+    TextureFilter filter = TextureFilter::Linear,
+    TextureWrap wrap = TextureWrap::ClampToEdge
+  );
+
+  static std::shared_ptr<Texture> CreateFromRGBA(
+    const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
+    uint32_t width, uint32_t height, const void *rgbaPixels,
+    TextureFilter filter = TextureFilter::Linear,
+    TextureWrap wrap = TextureWrap::ClampToEdge
+  );
+
+  static std::shared_ptr<Texture> CreateEmpty(
+    const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
+    uint32_t width, uint32_t height,
+    TextureFilter filter = TextureFilter::Linear,
+    TextureWrap wrap = TextureWrap::ClampToEdge
+  );
+
+  void updateRegion(
+    uint32_t x, uint32_t y, uint32_t width, uint32_t height,
+    const void *rgbaPixels
+  );
+
+  uint32_t getBindlessIndex() const { return m_bindlessIndex; }
+  uint32_t getWidth() const { return m_width; }
+  uint32_t getHeight() const { return m_height; }
+  Vec2 getSize() const {
+    return {static_cast<float>(m_width), static_cast<float>(m_height)};
+  }
+
+private:
+  Texture(
+    const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
+    uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap
+  );
+
+  const VulkanContext &m_ctx;
+  std::weak_ptr<TextureRegistry> m_registry;
+  uint32_t m_width = 0;
+  uint32_t m_height = 0;
+  uint32_t m_bindlessIndex = 0;
+
+  vk::raii::Image m_image = nullptr;
+  vk::raii::DeviceMemory m_memory = nullptr;
+  vk::raii::ImageView m_imageView = nullptr;
+  vk::raii::Sampler m_sampler = nullptr;
+
+  void transitionLayout(
+    vk::raii::CommandBuffer &cmd, vk::ImageLayout oldLayout,
+    vk::ImageLayout newLayout
+  );
+};
+
+using TextureHandle = std::shared_ptr<Texture>;
+
+} // namespace cass::engine

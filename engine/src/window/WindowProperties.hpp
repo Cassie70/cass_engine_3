@@ -4,8 +4,9 @@
 
 namespace cass::engine {
 struct WindowProperties {
-  int width;
-  int height;
-  std::string title;
+  int width = 1280;
+  int height = 720;
+  std::string title = "Cass Engine";
+  bool resizable = true;
 };
 } // namespace cass::engine

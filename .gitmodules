@@ -1,3 +1,9 @@
 [submodule "engine/dependencies/glfw"]
 	path = engine/dependencies/glfw
 	url = https://github.com/glfw/glfw.git
+[submodule "engine/dependencies/cass/json"]
+	path = engine/dependencies/cass/json
+	url = https://github.com/Cassie70/cass_json.git
+[submodule "engine/dependencies/freetype"]
+	path = engine/dependencies/freetype
+	url = https://gitlab.freedesktop.org/freetype/freetype.git

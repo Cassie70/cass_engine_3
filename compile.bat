@@ -1,1 +1,1 @@
-C:\VulkanSDK\1.4.363.0\Bin\slangc.exe engine/src/shaders/shader.slang -target spirv -profile spirv_1_4 -emit-spirv-directly -fvk-use-entrypoint-name -entry vertMain -entry fragMain -o engine/src/shaders/slang.spv
+C:\VulkanSDK\1.4.363.0\Bin\slangc.exe engine/src/shaders/renderer2d.slang -target spirv -profile spirv_1_4 -emit-spirv-directly -fvk-use-entrypoint-name -entry vertMain -entry fragMain -o engine/src/shaders/renderer2d.spv

@@ -11,7 +11,7 @@ Window::Window(const WindowProperties &properties) : m_properties(properties) {
   }
 
   glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-  glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
+  glfwWindowHint(GLFW_RESIZABLE, m_properties.resizable ? GLFW_TRUE : GLFW_FALSE);
 
   window = glfwCreateWindow(
     m_properties.width, m_properties.height, m_properties.title.c_str(), NULL,
@@ -23,7 +23,17 @@ Window::Window(const WindowProperties &properties) : m_properties(properties) {
     return;
   }
 
-  glfwMakeContextCurrent(window);
+  glfwSetWindowUserPointer(window, this);
+  glfwSetFramebufferSizeCallback(window, framebufferResizeCallback);
+}
+
+void Window::framebufferResizeCallback(GLFWwindow *glfwWin, int width, int height) {
+  auto *self = static_cast<Window *>(glfwGetWindowUserPointer(glfwWin));
+  if (self != nullptr) {
+    self->m_properties.width = width;
+    self->m_properties.height = height;
+    self->m_framebufferResized = true;
+  }
 }
 Window::~Window() {
   glfwDestroyWindow(window);
@@ -46,6 +56,14 @@ int Window::getHeight() const {
   int height = 0;
   glfwGetWindowSize(window, &width, &height);
   return height;
+}
+
+void Window::getFramebufferSize(uint32_t &width, uint32_t &height) const {
+  int w = 0;
+  int h = 0;
+  glfwGetFramebufferSize(window, &w, &h);
+  width = static_cast<uint32_t>(w > 0 ? w : 0);
+  height = static_cast<uint32_t>(h > 0 ? h : 0);
 }
 
 const std::string &Window::getTitle() const { return m_properties.title; }
