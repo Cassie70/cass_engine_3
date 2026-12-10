@@ -1,7 +1,10 @@
 #include "graphics/Render.hpp"
 #include <Application.hpp>
+#include <cmath>
+#include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <iostream>
 
 using namespace cass::engine;
@@ -12,6 +15,11 @@ private:
   FontHandle m_uiFont;
   Camera2D m_camera;
   float m_time = 0.0f;
+  Vec2 m_spritePosition{0.0f, 0.0f};
+  double m_mouseX = 0.0;
+  double m_mouseY = 0.0;
+  std::uint64_t m_eventCount = 0;
+  std::string m_lastEvent = "Waiting for input";
 
   float m_TimeAccumulator = 0.0f;
   int m_FrameCount = 0;
@@ -39,12 +47,49 @@ public:
 
 private:
   void onUpdate(float deltaTime) override {
+    Vec2 movement{0.0f, 0.0f};
+    if (window.isKeyPressed(Key::Left)) {
+      movement.x -= 1.0f;
+    }
+    if (window.isKeyPressed(Key::Right)) {
+      movement.x += 1.0f;
+    }
+    if (window.isKeyPressed(Key::Up)) {
+      movement.y -= 1.0f;
+    }
+    if (window.isKeyPressed(Key::Down)) {
+      movement.y += 1.0f;
+    }
+
+    constexpr int gamepadId = GLFW_JOYSTICK_1;
+    if (window.isGamepadConnected(gamepadId)) {
+      float stickX = window.getGamepadAxis(gamepadId, GamepadAxis::LeftX);
+      float stickY = window.getGamepadAxis(gamepadId, GamepadAxis::LeftY);
+      if (std::abs(stickX) < 0.15f) {
+        stickX = 0.0f;
+      }
+      if (std::abs(stickY) < 0.15f) {
+        stickY = 0.0f;
+      }
+      movement.x += stickX;
+      movement.y += stickY;
+    }
+
+    const float movementLength =
+      std::sqrt(movement.x * movement.x + movement.y * movement.y);
+    if (movementLength > 1.0f) {
+      movement = movement / movementLength;
+    }
+    if (movementLength > 0.0f) {
+      m_spritePosition += movement * (300.0f * deltaTime);
+    }
+    window.getCursorPosition(m_mouseX, m_mouseY);
 
     // --- World Space (Game) ---
     Render::BeginCamera(m_camera);
 
     Render::Sprite({
-      .position = {0, 0},
+      .position = m_spritePosition,
       .size = {100, 100},
       .texture = m_spriteTex,
       .pivot = {0.5, 0.5},
@@ -55,7 +100,7 @@ private:
     // --- Screen Space (UI) ---
     Render::Rectangle({
       .position = {20.0f, 20.0f},
-      .size = {420.0f, 110.0f},
+      .size = {420.0f, 134.0f},
       .color = 0x121724E0,
       .borderColor = 0x5B7CFAFF,
       .borderWidth = 2.0f,
@@ -67,7 +112,7 @@ private:
       auto stats = Render::GetStats();
       Render::Text({
         .font = m_uiFont,
-        .text = "Cass Engine 2D - Vulkan 1.4 🚀 ñññ",
+        .text = "Cass Engine 2D - Vulkan 1.4 🚀",
         .position = {38.0f, 34.0f},
         .fontSize = 26.0f,
         .color = 0xFFFFFFFF,
@@ -87,9 +132,78 @@ private:
         .color = 0xA6B5D9FF,
         .layer = 11.0f,
       });
+
+      Render::Text({
+        .font = m_uiFont,
+        .text = std::format("Mouse: ({:.0f}, {:.0f})", m_mouseX, m_mouseY),
+        .position = {38.0f, 100.0f},
+        .fontSize = 16.0f,
+        .color = 0xA6B5D9FF,
+        .layer = 11.0f,
+      });
+
+      Render::Text({
+        .font = m_uiFont,
+        .text = std::format("onEvent #{}: {}", m_eventCount, m_lastEvent),
+        .position = {38.0f, 122.0f},
+        .fontSize = 16.0f,
+        .color = 0xA6B5D9FF,
+        .layer = 11.0f,
+      });
     }
 
     showInfo(deltaTime);
+  }
+
+  void onEvent(Event &event) override {
+    ++m_eventCount;
+    switch (event.getType()) {
+    case EventType::KeyPressed:
+      m_lastEvent = "Key pressed";
+      break;
+    case EventType::KeyReleased:
+      m_lastEvent = "Key released";
+      break;
+    case EventType::KeyRepeated:
+      m_lastEvent = "Key repeated";
+      break;
+    case EventType::TextInput:
+      m_lastEvent = "Text input";
+      break;
+    case EventType::MouseButtonPressed:
+      m_lastEvent = "Mouse button pressed";
+      break;
+    case EventType::MouseButtonReleased:
+      m_lastEvent = "Mouse button released";
+      break;
+    case EventType::MouseMoved:
+      m_lastEvent = "Mouse moved";
+      break;
+    case EventType::MouseScrolled:
+      m_lastEvent = "Mouse scrolled";
+      break;
+    case EventType::GamepadConnected:
+      m_lastEvent = std::format(
+        "Gamepad {} connected",
+        static_cast<GamepadConnectedEvent &>(event).getJoystickId()
+      );
+      break;
+    case EventType::GamepadDisconnected:
+      m_lastEvent = std::format(
+        "Gamepad {} disconnected",
+        static_cast<GamepadDisconnectedEvent &>(event).getJoystickId()
+      );
+      break;
+    case EventType::GamepadButtonPressed:
+      m_lastEvent = "Gamepad button pressed";
+      break;
+    case EventType::GamepadButtonReleased:
+      m_lastEvent = "Gamepad button released";
+      break;
+    case EventType::GamepadAxisMoved:
+      m_lastEvent = "Gamepad axis moved";
+      break;
+    }
   }
 
   void showInfo(float deltaTime) {
@@ -101,7 +215,7 @@ private:
 
       std::string newTitle = title + " | FPS: " + std::to_string(fps);
 
-      Application::window.setTitle(newTitle);
+      window.setTitle(newTitle);
 
       m_FrameCount = 0;
       m_TimeAccumulator = 0.0f;

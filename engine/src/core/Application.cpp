@@ -10,10 +10,14 @@ Application::Application(const WindowProperties &properties)
   if (window.window == nullptr) {
     throw std::runtime_error("Failed to create GLFW window.");
   }
+  window.setEventCallback([this](Event &event) { onEvent(event); });
   Render::BindRenderer(&m_renderer);
 }
 
-Application::~Application() { Render::BindRenderer(nullptr); }
+Application::~Application() {
+  window.setEventCallback({});
+  Render::BindRenderer(nullptr);
+}
 
 void Application::run() {
 
