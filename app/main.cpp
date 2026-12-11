@@ -1,10 +1,11 @@
-#include "graphics/Render.hpp"
 #include <Application.hpp>
 #include <cmath>
 #include <cstdint>
+#include <event/GamepadEvent.hpp>
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <graphics/Render.hpp>
 #include <iostream>
 
 using namespace cass::engine;

@@ -5,12 +5,16 @@
 #endif
 #define GLFW_INCLUDE_VULKAN
 #include "GLFW/glfw3.h"
-#include "input/Event.hpp"
 #include "WindowProperties.hpp"
+#include "event/Event.hpp"
+#include "input/Gamepad.hpp"
+#include "input/Key.hpp"
+#include "input/Mouse.hpp"
 #include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
+
 
 namespace cass::engine {
 class Window {
@@ -31,17 +35,14 @@ private:
 
   static void
   framebufferResizeCallback(GLFWwindow *glfwWin, int width, int height);
-  static void keyCallback(
-    GLFWwindow *glfwWin, int key, int scancode, int action, int mods
-  );
+  static void
+  keyCallback(GLFWwindow *glfwWin, int key, int scancode, int action, int mods);
   static void characterCallback(GLFWwindow *glfwWin, unsigned int codepoint);
-  static void mouseButtonCallback(
-    GLFWwindow *glfwWin, int button, int action, int mods
-  );
+  static void
+  mouseButtonCallback(GLFWwindow *glfwWin, int button, int action, int mods);
   static void cursorPositionCallback(GLFWwindow *glfwWin, double x, double y);
-  static void scrollCallback(
-    GLFWwindow *glfwWin, double offsetX, double offsetY
-  );
+  static void
+  scrollCallback(GLFWwindow *glfwWin, double offsetX, double offsetY);
   void dispatchEvent(Event &event);
   void pollGamepads();
 

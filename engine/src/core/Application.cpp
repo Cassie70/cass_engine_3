@@ -1,5 +1,6 @@
 #include "Application.hpp"
 #include "Time.hpp"
+#include "graphics/Render.hpp"
 #include <stdexcept>
 
 namespace cass::engine {

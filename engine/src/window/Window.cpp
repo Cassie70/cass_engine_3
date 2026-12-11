@@ -1,4 +1,7 @@
 #include "Window.hpp"
+#include "../event/GamepadEvent.hpp"
+#include "../event/KeyEvent.hpp"
+#include "../event/MouseEvent.hpp"
 #include <cmath>
 #include <iostream>
 #include <utility>
@@ -13,7 +16,9 @@ Window::Window(const WindowProperties &properties) : m_properties(properties) {
   }
 
   glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-  glfwWindowHint(GLFW_RESIZABLE, m_properties.resizable ? GLFW_TRUE : GLFW_FALSE);
+  glfwWindowHint(
+    GLFW_RESIZABLE, m_properties.resizable ? GLFW_TRUE : GLFW_FALSE
+  );
 
   window = glfwCreateWindow(
     m_properties.width, m_properties.height, m_properties.title.c_str(), NULL,
@@ -34,7 +39,9 @@ Window::Window(const WindowProperties &properties) : m_properties(properties) {
   glfwSetScrollCallback(window, scrollCallback);
 }
 
-void Window::framebufferResizeCallback(GLFWwindow *glfwWin, int width, int height) {
+void Window::framebufferResizeCallback(
+  GLFWwindow *glfwWin, int width, int height
+) {
   auto *self = static_cast<Window *>(glfwGetWindowUserPointer(glfwWin));
   if (self != nullptr) {
     self->m_properties.width = width;
@@ -43,9 +50,7 @@ void Window::framebufferResizeCallback(GLFWwindow *glfwWin, int width, int heigh
   }
 }
 
-void Window::keyCallback(
-  GLFWwindow *glfwWin, int key, int, int action, int
-) {
+void Window::keyCallback(GLFWwindow *glfwWin, int key, int, int action, int) {
   auto *self = static_cast<Window *>(glfwGetWindowUserPointer(glfwWin));
   if (self == nullptr) {
     return;
@@ -72,7 +77,9 @@ void Window::characterCallback(GLFWwindow *glfwWin, unsigned int codepoint) {
   }
 }
 
-void Window::mouseButtonCallback(GLFWwindow *glfwWin, int button, int action, int) {
+void Window::mouseButtonCallback(
+  GLFWwindow *glfwWin, int button, int action, int
+) {
   auto *self = static_cast<Window *>(glfwGetWindowUserPointer(glfwWin));
   if (self == nullptr) {
     return;
@@ -94,8 +101,10 @@ void Window::cursorPositionCallback(GLFWwindow *glfwWin, double x, double y) {
     return;
   }
 
-  const double deltaX = self->m_hasCursorPosition ? x - self->m_lastCursorX : 0.0;
-  const double deltaY = self->m_hasCursorPosition ? y - self->m_lastCursorY : 0.0;
+  const double deltaX =
+    self->m_hasCursorPosition ? x - self->m_lastCursorX : 0.0;
+  const double deltaY =
+    self->m_hasCursorPosition ? y - self->m_lastCursorY : 0.0;
   self->m_lastCursorX = x;
   self->m_lastCursorY = y;
   self->m_hasCursorPosition = true;
@@ -166,8 +175,8 @@ void Window::pollGamepads() {
       continue;
     }
 
-    for (int button = GLFW_GAMEPAD_BUTTON_A;
-         button <= GLFW_GAMEPAD_BUTTON_LAST; ++button) {
+    for (int button = GLFW_GAMEPAD_BUTTON_A; button <= GLFW_GAMEPAD_BUTTON_LAST;
+         ++button) {
       const auto buttonState = state.buttons[button];
       if (buttonState != previous.buttons[button]) {
         if (buttonState == GLFW_PRESS) {
@@ -185,12 +194,11 @@ void Window::pollGamepads() {
       }
     }
 
-    for (int axis = GLFW_GAMEPAD_AXIS_LEFT_X;
-         axis <= GLFW_GAMEPAD_AXIS_LAST; ++axis) {
+    for (int axis = GLFW_GAMEPAD_AXIS_LEFT_X; axis <= GLFW_GAMEPAD_AXIS_LAST;
+         ++axis) {
       const float value = state.axes[axis];
       previous.axes[axis] = value;
-      if (std::abs(value - previous.reportedAxes[axis]) >=
-          axisEventThreshold) {
+      if (std::abs(value - previous.reportedAxes[axis]) >= axisEventThreshold) {
         GamepadAxisMovedEvent event(
           joystickId, static_cast<GamepadAxis>(axis), value
         );
@@ -248,8 +256,10 @@ bool Window::isGamepadButtonPressed(
   int joystickId, GamepadButton button
 ) const {
   const int buttonIndex = static_cast<int>(button);
-  if (!isGamepadConnected(joystickId) || buttonIndex < GLFW_GAMEPAD_BUTTON_A ||
-      buttonIndex > GLFW_GAMEPAD_BUTTON_LAST) {
+  if (
+    !isGamepadConnected(joystickId) || buttonIndex < GLFW_GAMEPAD_BUTTON_A ||
+    buttonIndex > GLFW_GAMEPAD_BUTTON_LAST
+  ) {
     return false;
   }
   return m_gamepads[static_cast<std::size_t>(joystickId)]
@@ -258,8 +268,10 @@ bool Window::isGamepadButtonPressed(
 
 float Window::getGamepadAxis(int joystickId, GamepadAxis axis) const {
   const int axisIndex = static_cast<int>(axis);
-  if (!isGamepadConnected(joystickId) || axisIndex < GLFW_GAMEPAD_AXIS_LEFT_X ||
-      axisIndex > GLFW_GAMEPAD_AXIS_LAST) {
+  if (
+    !isGamepadConnected(joystickId) || axisIndex < GLFW_GAMEPAD_AXIS_LEFT_X ||
+    axisIndex > GLFW_GAMEPAD_AXIS_LAST
+  ) {
     return 0.0f;
   }
   return m_gamepads[static_cast<std::size_t>(joystickId)]
