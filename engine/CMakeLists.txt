@@ -27,6 +27,7 @@ add_library(engine
   src/graphics/vulkan/Texture.cpp
   src/graphics/Renderer2D.cpp
   src/graphics/Render.cpp
+  src/graphics/SpriteAnimation.cpp
   src/graphics/text/MsdfGenerator.cpp
   src/graphics/text/Font.cpp
 )
@@ -69,12 +70,31 @@ if(SLANGC_EXECUTABLE)
   )
 endif()
 
-add_custom_target(
-  copy_shaders ALL
-  COMMAND
-    ${CMAKE_COMMAND} -E copy_directory
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders" "${SHADER_OUTPUT_DIR}"
-  COMMENT "Copying shader assets"
+file(GLOB_RECURSE SHADER_FILES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/*"
+)
+
+set(SHADER_COPY_COMMANDS)
+foreach(shader IN LISTS SHADER_FILES)
+  file(RELATIVE_PATH shader_relative_path
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders"
+    "${shader}"
+  )
+  get_filename_component(shader_relative_directory "${shader_relative_path}" DIRECTORY)
+
+  list(APPEND SHADER_COPY_COMMANDS
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+      "${SHADER_OUTPUT_DIR}/${shader_relative_directory}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${shader}"
+      "${SHADER_OUTPUT_DIR}/${shader_relative_path}"
+  )
+endforeach()
+
+add_custom_target(copy_shaders ALL
+  ${SHADER_COPY_COMMANDS}
+  COMMENT "Copying changed shader assets"
+  VERBATIM
 )
 
 if(TARGET compile_shaders)

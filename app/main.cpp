@@ -6,14 +6,27 @@
 #include <filesystem>
 #include <format>
 #include <graphics/Render.hpp>
+#include <graphics/SpriteAnimation.hpp>
 #include <iostream>
+
+enum class Direction { UP, DOWN, LEFT, RIGHT };
 
 using namespace cass::engine;
 
 class App : public Application {
 private:
   TextureHandle m_spriteTex;
+  SpriteAnimator m_spriteAnimator;
+  AnimationId m_idle_front;
+  AnimationId m_idle_right;
+  AnimationId m_idle_up;
+
+  AnimationId m_walk_front;
+  AnimationId m_walk_right;
+  AnimationId m_walk_up;
   FontHandle m_uiFont;
+  Direction orientation;
+  bool flip = false;
   Camera2D m_camera;
   float m_time = 0.0f;
   Vec2 m_spritePosition{0.0f, 0.0f};
@@ -27,13 +40,62 @@ private:
   std::string title;
 
 public:
-  App(const WindowProperties &props) : Application(props) {
+  App(const WindowProperties &props)
+      : Application(props),
+        m_spriteTex(
+          Render::LoadTexture("assets/diablito.png", TextureFilter::Nearest)
+        ),
+        m_spriteAnimator(
+          m_spriteTex,
+          {.frameWidth = 16, .frameHeight = 16, .spacingX = 1, .spacingY = 1}
+        ) {
 
     title = props.title;
 
     Render::SetClearColor(0x141722FF);
 
-    m_spriteTex = Render::LoadTexture("assets/thumb.jpg");
+    m_idle_front = m_spriteAnimator.addAnimation({
+      .frames = {
+        {.index = 0, .durationMs = 180},
+        {.index = 1, .durationMs = 180},
+      },
+    });
+
+    m_idle_right = m_spriteAnimator.addAnimation({
+      .frames = {
+        {.index = 4, .durationMs = 180},
+        {.index = 5, .durationMs = 180},
+      },
+    });
+
+    m_idle_up = m_spriteAnimator.addAnimation({
+      .frames = {
+        {.index = 8, .durationMs = 180},
+        {.index = 9, .durationMs = 180},
+      },
+    });
+
+    m_walk_front = m_spriteAnimator.addAnimation({
+      .frames = {
+        {.index = 2, .durationMs = 100},
+        {.index = 3, .durationMs = 100},
+      },
+    });
+
+    m_walk_right = m_spriteAnimator.addAnimation({
+      .frames = {
+        {.index = 6, .durationMs = 100},
+        {.index = 7, .durationMs = 100},
+      },
+    });
+
+    m_walk_up = m_spriteAnimator.addAnimation({
+      .frames = {
+        {.index = 10, .durationMs = 100},
+        {.index = 11, .durationMs = 100},
+      },
+    });
+    m_spriteAnimator.play(m_idle_front);
 
     // Load system font + color emoji fallback if available
     const std::filesystem::path winUiFont = "C:/Windows/Fonts/segoeui.ttf";
@@ -48,19 +110,49 @@ public:
 
 private:
   void onUpdate(float deltaTime) override {
+    AnimationId current = m_idle_front;
     Vec2 movement{0.0f, 0.0f};
     if (window.isKeyPressed(Key::Left)) {
       movement.x -= 1.0f;
+      current = m_walk_right;
+      flip = true;
+      orientation = Direction::LEFT;
     }
     if (window.isKeyPressed(Key::Right)) {
       movement.x += 1.0f;
+      current = m_walk_right;
+      flip = false;
+      orientation = Direction::RIGHT;
     }
     if (window.isKeyPressed(Key::Up)) {
       movement.y -= 1.0f;
+      current = m_walk_up;
+      orientation = Direction::UP;
     }
     if (window.isKeyPressed(Key::Down)) {
       movement.y += 1.0f;
+      current = m_walk_front;
+      orientation = Direction::DOWN;
     }
+
+    if (movement.x == 0 && movement.y == 0) {
+      switch (orientation) {
+      case Direction::DOWN:
+        current = m_idle_front;
+        break;
+      case Direction::UP:
+        current = m_idle_up;
+        break;
+      case Direction::LEFT:
+        current = m_idle_right;
+        break;
+      case Direction::RIGHT:
+        current = m_idle_right;
+        break;
+      }
+    }
+
+    m_spriteAnimator.play(current);
 
     constexpr int gamepadId = GLFW_JOYSTICK_1;
     if (window.isGamepadConnected(gamepadId)) {
@@ -76,24 +168,25 @@ private:
       movement.y += stickY;
     }
 
-    const float movementLength =
-      std::sqrt(movement.x * movement.x + movement.y * movement.y);
+    const float movementLength = movement.magnitude();
     if (movementLength > 1.0f) {
       movement = movement / movementLength;
     }
     if (movementLength > 0.0f) {
       m_spritePosition += movement * (300.0f * deltaTime);
     }
+
+    m_spriteAnimator.update(deltaTime);
     window.getCursorPosition(m_mouseX, m_mouseY);
 
     // --- World Space (Game) ---
     Render::BeginCamera(m_camera);
 
-    Render::Sprite({
+    m_spriteAnimator.draw({
       .position = m_spritePosition,
       .size = {100, 100},
-      .texture = m_spriteTex,
       .pivot = {0.5, 0.5},
+      .flipX = flip,
     });
 
     Render::EndCamera();
@@ -233,4 +326,4 @@ int main() {
     return 1;
   }
   return 0;
-}
+};
