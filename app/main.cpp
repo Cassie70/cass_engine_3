@@ -1,7 +1,9 @@
 #include <Application.hpp>
+#include <audio/AudioManager.hpp>
 #include <cmath>
 #include <cstdint>
 #include <event/GamepadEvent.hpp>
+#include <event/KeyEvent.hpp>
 #include <exception>
 #include <filesystem>
 #include <format>
@@ -10,6 +12,7 @@
 #include <iostream>
 
 enum class Direction { UP, DOWN, LEFT, RIGHT };
+enum class GameAudioChannel { Effects, Music };
 
 using namespace cass::engine;
 
@@ -17,6 +20,7 @@ class App : public Application {
 private:
   TextureHandle m_spriteTex;
   SpriteAnimator m_spriteAnimator;
+  AudioSoundHandle<GameAudioChannel::Effects> m_machineGun;
   AnimationId m_idle_front;
   AnimationId m_idle_right;
   AnimationId m_idle_up;
@@ -51,6 +55,12 @@ public:
         ) {
 
     title = props.title;
+
+    AudioManager::CreateChannel<GameAudioChannel::Effects>();
+
+    m_machineGun = AudioManager::LoadSound<GameAudioChannel::Effects>(
+      "assets/Ametralladora.mp3"
+    );
 
     Render::SetClearColor(0x141722FF);
 
@@ -252,15 +262,34 @@ private:
   void onEvent(Event &event) override {
     ++m_eventCount;
     switch (event.getType()) {
-    case EventType::KeyPressed:
+    case EventType::KeyPressed: {
+      auto &keyEvent = static_cast<KeyPressedEvent &>(event);
+      if (keyEvent.getKey() == Key::Space) {
+        AudioManager::Play(m_machineGun);
+        m_lastEvent = "Machine gun sound";
+        break;
+      }
       m_lastEvent = "Key pressed";
       break;
+    }
     case EventType::KeyReleased:
       m_lastEvent = "Key released";
       break;
-    case EventType::KeyRepeated:
+    case EventType::KeyRepeated: {
       m_lastEvent = "Key repeated";
+
+      auto &keyEvent = static_cast<KeyRepeatedEvent &>(event);
+      if (
+        keyEvent.getKey() == Key::Space &&
+        !AudioManager::IsPlaying(m_machineGun)
+      ) {
+        AudioManager::Play(m_machineGun);
+        m_lastEvent = "Machine gun sound";
+        break;
+      }
+      m_lastEvent = "Key pressed";
       break;
+    }
     case EventType::TextInput:
       m_lastEvent = "Text input";
       break;
