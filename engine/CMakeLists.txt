@@ -17,6 +17,9 @@ add_subdirectory(dependencies/cass/json)
 add_subdirectory(dependencies/freetype)
 
 add_library(engine
+  src/audio/AudioManager.cpp
+  src/audio/detail/AudioChannel.cpp
+  src/audio/detail/AudioSound.cpp
   src/core/Application.cpp
   src/core/Time.cpp
   src/window/Window.cpp
@@ -30,6 +33,12 @@ add_library(engine
   src/graphics/SpriteAnimation.cpp
   src/graphics/text/MsdfGenerator.cpp
   src/graphics/text/Font.cpp
+  dependencies/miniaudio/miniaudio.c
+)
+
+set_target_properties(engine PROPERTIES
+  C_STANDARD 11
+  C_STANDARD_REQUIRED ON
 )
 
 target_compile_definitions(engine PUBLIC GLFW_INCLUDE_NONE)

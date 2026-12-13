@@ -1,5 +1,6 @@
 #include "Application.hpp"
 #include "Time.hpp"
+#include "audio/AudioManager.hpp"
 #include "graphics/Render.hpp"
 #include <stdexcept>
 
@@ -11,6 +12,10 @@ Application::Application(const WindowProperties &properties)
   if (window.window == nullptr) {
     throw std::runtime_error("Failed to create GLFW window.");
   }
+  if (!AudioManager::IsInitialized()) {
+    AudioManager::Initialize();
+    m_ownsAudioManager = true;
+  }
   window.setEventCallback([this](Event &event) { onEvent(event); });
   Render::BindRenderer(&m_renderer);
 }
@@ -18,6 +23,9 @@ Application::Application(const WindowProperties &properties)
 Application::~Application() {
   window.setEventCallback({});
   Render::BindRenderer(nullptr);
+  if (m_ownsAudioManager) {
+    AudioManager::Shutdown();
+  }
 }
 
 void Application::run() {

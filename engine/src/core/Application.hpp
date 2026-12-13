@@ -32,6 +32,7 @@ private:
   VulkanContext m_vulkan;
   Swapchain m_swapchain;
   Renderer2D m_renderer;
+  bool m_ownsAudioManager = false;
 };
 
 } // namespace cass::engine

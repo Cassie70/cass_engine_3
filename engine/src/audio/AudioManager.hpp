@@ -1,0 +1,147 @@
+#pragma once
+
+#include "AudioTypes.hpp"
+#include <type_traits>
+#include <typeindex>
+#include <typeinfo>
+
+namespace cass::engine {
+
+class AudioManager {
+public:
+  static void Initialize(const AudioManagerConfig &config = {});
+  static void Shutdown() noexcept;
+  static bool IsInitialized() noexcept;
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void CreateChannel(float initialVolume = 1.0f) {
+    using ChannelEnum = decltype(Channel);
+    const auto enumValue = static_cast<std::uint64_t>(
+      static_cast<std::underlying_type_t<ChannelEnum>>(Channel)
+    );
+    CreateChannelImpl(
+      std::type_index(typeid(ChannelEnum)), enumValue, initialVolume
+    );
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static AudioSoundHandle<Channel> LoadSound(
+    const std::filesystem::path &path,
+    const AudioSoundOptions &options = {}
+  ) {
+    using ChannelEnum = decltype(Channel);
+    const auto enumValue = static_cast<std::uint64_t>(
+      static_cast<std::underlying_type_t<ChannelEnum>>(Channel)
+    );
+    return AudioSoundHandle<Channel>(
+      LoadSoundImpl(
+        path, std::type_index(typeid(ChannelEnum)), enumValue, options
+      )
+    );
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void UnloadSound(AudioSoundHandle<Channel> sound) {
+    UnloadSoundImpl(sound.m_id);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void Play(AudioSoundHandle<Channel> sound) {
+    PlayImpl(sound.m_id);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void Stop(AudioSoundHandle<Channel> sound) {
+    StopImpl(sound.m_id);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void Rewind(AudioSoundHandle<Channel> sound) {
+    RewindImpl(sound.m_id);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static bool IsPlaying(AudioSoundHandle<Channel> sound) {
+    return IsPlayingImpl(sound.m_id);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static bool IsSpatialized(AudioSoundHandle<Channel> sound) {
+    return IsSpatializedImpl(sound.m_id);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void SetSoundVolume(AudioSoundHandle<Channel> sound, float volume) {
+    SetSoundVolumeImpl(sound.m_id, volume);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void SetSoundPitch(AudioSoundHandle<Channel> sound, float pitch) {
+    SetSoundPitchImpl(sound.m_id, pitch);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void SetSoundLooping(AudioSoundHandle<Channel> sound, bool looping) {
+    SetSoundLoopingImpl(sound.m_id, looping);
+  }
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void SetSoundPosition(
+    AudioSoundHandle<Channel> sound, const Vec3 &position
+  ) {
+    SetSoundPositionImpl(sound.m_id, position);
+  }
+
+  static void SetMasterVolume(float volume);
+
+  template <auto Channel>
+    requires std::is_enum_v<decltype(Channel)>
+  static void SetChannelVolume(float volume) {
+    using ChannelEnum = decltype(Channel);
+    const auto enumValue = static_cast<std::uint64_t>(
+      static_cast<std::underlying_type_t<ChannelEnum>>(Channel)
+    );
+    SetChannelVolumeImpl(
+      std::type_index(typeid(ChannelEnum)), enumValue, volume
+    );
+  }
+
+  static void SetListenerPosition(const Vec3 &position);
+  static void SetListenerDirection(const Vec3 &direction);
+
+private:
+  static void CreateChannelImpl(
+    std::type_index channelType, std::uint64_t channelValue, float volume
+  );
+  static std::uint64_t LoadSoundImpl(
+    const std::filesystem::path &path, std::type_index channelType,
+    std::uint64_t channelValue, const AudioSoundOptions &options
+  );
+  static void UnloadSoundImpl(std::uint64_t sound);
+  static void PlayImpl(std::uint64_t sound);
+  static void StopImpl(std::uint64_t sound);
+  static void RewindImpl(std::uint64_t sound);
+  static bool IsPlayingImpl(std::uint64_t sound);
+  static bool IsSpatializedImpl(std::uint64_t sound);
+  static void SetSoundVolumeImpl(std::uint64_t sound, float volume);
+  static void SetSoundPitchImpl(std::uint64_t sound, float pitch);
+  static void SetSoundLoopingImpl(std::uint64_t sound, bool looping);
+  static void SetSoundPositionImpl(std::uint64_t sound, const Vec3 &position);
+  static void SetChannelVolumeImpl(
+    std::type_index channelType, std::uint64_t channelValue, float volume
+  );
+};
+
+} // namespace cass::engine
