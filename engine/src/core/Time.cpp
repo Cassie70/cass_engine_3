@@ -8,14 +8,17 @@ module cass.engine.core.time;
 
 namespace cass::engine {
 
-float Time::s_LastFrameTime = 0.0f;
+float Time::s_lastSampleTime = 0.0f;
+float Time::s_deltaTime = 0.0f;
 
-float Time::GetTime() { return (float)glfwGetTime(); }
-
-float Time::GetDeltaTime() {
-  float time = GetTime();
-  float delta = time - s_LastFrameTime;
-  s_LastFrameTime = time;
-  return delta;
+void Time::Update() noexcept {
+  const float now = GetTime();
+  s_deltaTime = now - s_lastSampleTime;
+  s_lastSampleTime = now;
 }
+
+float Time::GetTime() noexcept { return static_cast<float>(glfwGetTime()); }
+
+float Time::GetDeltaTime() noexcept { return s_deltaTime; }
+
 } // namespace cass::engine

@@ -22,15 +22,15 @@ class Window {
 private:
   WindowProperties m_properties;
   bool m_framebufferResized = false;
-  std::function<void(Event &)> m_eventCallback;
+  std::function<void(const Event &)> m_eventCallback;
   double m_lastCursorX = 0.0;
   double m_lastCursorY = 0.0;
   bool m_hasCursorPosition = false;
   struct GamepadState {
     bool connected = false;
-    std::array<unsigned char, GLFW_GAMEPAD_BUTTON_LAST + 1> buttons{};
-    std::array<float, GLFW_GAMEPAD_AXIS_LAST + 1> axes{};
-    std::array<float, GLFW_GAMEPAD_AXIS_LAST + 1> reportedAxes{};
+    std::array<unsigned char, gamepadButtonCount> buttons{};
+    std::array<float, gamepadAxisCount> axes{};
+    std::array<float, gamepadAxisCount> reportedAxes{};
   };
   std::array<GamepadState, gamepadCount> m_gamepads{};
 
@@ -44,7 +44,7 @@ private:
   static void cursorPositionCallback(GLFWwindow *glfwWin, double x, double y);
   static void
   scrollCallback(GLFWwindow *glfwWin, double offsetX, double offsetY);
-  void dispatchEvent(Event &event);
+  void dispatchEvent(const Event &event);
   void pollGamepads();
 
 public:
@@ -52,7 +52,7 @@ public:
   ~Window();
   GLFWwindow *window = nullptr;
   void update();
-  void setEventCallback(std::function<void(Event &)> callback);
+  void setEventCallback(std::function<void(const Event &)> callback);
   bool shouldClose() const;
 
   int getWidth() const;
@@ -62,9 +62,7 @@ public:
   bool isMouseButtonPressed(Mouse button) const;
   void getCursorPosition(double &x, double &y) const;
   bool isGamepadConnected(GamepadId gamepad = firstGamepad) const;
-  bool isGamepadButtonPressed(
-    GamepadId gamepad, GamepadButton button
-  ) const;
+  bool isGamepadButtonPressed(GamepadId gamepad, GamepadButton button) const;
   float getGamepadAxis(GamepadId gamepad, GamepadAxis axis) const;
   const std::string &getTitle() const;
 

@@ -1,46 +1,62 @@
 module;
-#include <stdexcept>
+#include <memory>
 
 module cass.engine.core.application;
 
 import cass.engine.audio.audio_manager;
 import cass.engine.core.time;
+import cass.engine.graphics.detail.active_renderer;
 import cass.engine.graphics.render;
+import cass.engine.graphics.renderer2d;
+import cass.engine.graphics.vulkan.swapchain;
+import cass.engine.graphics.vulkan.vulkan_context;
 
 namespace cass::engine {
 
+struct Application::Impl {
+  explicit Impl(Window &window)
+      : vulkan(window), swapchain(vulkan, window),
+        renderer(vulkan, swapchain, window) {}
+
+  VulkanContext vulkan;
+  Swapchain swapchain;
+  Renderer2D renderer;
+  bool ownsAudioManager = false;
+};
+
 Application::Application(const WindowProperties &properties)
-    : window(properties), m_vulkan(window), m_swapchain(m_vulkan, window),
-      m_renderer(m_vulkan, m_swapchain, window) {
-  if (window.window == nullptr) {
-    throw std::runtime_error("Failed to create GLFW window.");
-  }
+    : window(properties), m_impl(std::make_unique<Impl>(window)) {
   if (!AudioManager::IsInitialized()) {
     AudioManager::Initialize();
-    m_ownsAudioManager = true;
+    m_impl->ownsAudioManager = true;
   }
-  window.setEventCallback([this](Event &event) { onEvent(event); });
-  Render::BindRenderer(&m_renderer);
+  window.setEventCallback([this](const Event &event) { onEvent(event); });
+  detail::bindRenderer(&m_impl->renderer);
 }
 
 Application::~Application() {
   window.setEventCallback({});
-  Render::BindRenderer(nullptr);
-  if (m_ownsAudioManager) {
+  detail::bindRenderer(nullptr);
+  if (m_impl->ownsAudioManager) {
     AudioManager::Shutdown();
   }
 }
 
+void Application::step() {
+  window.update();
+  Time::Update();
+  m_impl->renderer.beginFrame();
+  onUpdate(Time::GetDeltaTime());
+  m_impl->renderer.endFrameAndPresent();
+}
+
+bool Application::shouldClose() const { return window.shouldClose(); }
+
 void Application::run() {
-
-  while (!window.shouldClose()) {
-    window.update();
-    m_renderer.beginFrame();
-    onUpdate(Time::GetDeltaTime());
-    m_renderer.endFrameAndPresent();
+  while (!shouldClose()) {
+    step();
   }
-
-  m_vulkan.waitIdle();
+  m_impl->vulkan.waitIdle();
 }
 
 } // namespace cass::engine

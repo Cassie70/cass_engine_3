@@ -1,5 +1,6 @@
 module;
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -11,7 +12,7 @@ module;
 
 export module cass.engine.graphics.sprite_animation;
 
-export import cass.engine.graphics.render;
+export import cass.engine.graphics.drawables;
 export import cass.engine.graphics.vulkan.texture;
 
 export namespace cass::engine {
@@ -33,6 +34,49 @@ struct SpriteSheetGrid {
 struct SpriteAnimation {
   std::vector<SpriteAnimationFrame> frames;
   bool loop = true;
+};
+
+/// Sprites to draw for one animation state: exactly one, or two while a
+/// cross-fade between animations is in progress.
+///
+/// The animator does not draw; it hands back the sprites of the current state.
+/// `Render::AnimatedSprite` takes the frame, so drawing is a single call:
+///
+/// ```cpp
+/// Render::AnimatedSprite(animator.frame(base));
+/// ```
+///
+/// Iterating stays available when the sprites need a different target:
+///
+/// ```cpp
+/// for (const SpriteProperties &sprite : animator.frame(base)) { ... }
+/// ```
+class SpriteFrame {
+public:
+  using const_iterator = const SpriteProperties *;
+
+  SpriteFrame() = default;
+
+  explicit SpriteFrame(const SpriteProperties &sprite)
+      : m_sprites{sprite}, m_count(1) {}
+
+  SpriteFrame(
+    const SpriteProperties &outgoing, const SpriteProperties &incoming
+  )
+      : m_sprites{outgoing, incoming}, m_count(2) {}
+
+  [[nodiscard]] const_iterator begin() const noexcept {
+    return m_sprites.data();
+  }
+  [[nodiscard]] const_iterator end() const noexcept {
+    return m_sprites.data() + m_count;
+  }
+  [[nodiscard]] std::size_t size() const noexcept { return m_count; }
+  [[nodiscard]] bool empty() const noexcept { return m_count == 0; }
+
+private:
+  std::array<SpriteProperties, 2> m_sprites{};
+  std::size_t m_count = 0;
 };
 
 /// `Animations` debe ser un enum que nombre las animaciones del animador.
@@ -102,6 +146,9 @@ computeRows(const TextureHandle &spritesheet, const SpriteSheetGrid &grid) {
 ///   .frames = {{2, 100}, {3, 100}},
 /// });
 /// animator.play(DiablitoAnimation::WalkFront);
+///
+/// // El animador no dibuja: entrega los sprites del estado actual.
+/// Render::AnimatedSprite(animator.frame(base));
 /// ```
 template <SpriteAnimationSet Animations> class SpriteAnimator {
 public:
@@ -201,20 +248,25 @@ public:
     }
   }
 
-  void draw(const SpriteProperties &properties) const {
+  /// Sprites for the current animation state, using `properties` as the
+  /// template for transform, tint and layer. Returns two sprites while a
+  /// cross-fade is running.
+  [[nodiscard]] SpriteFrame
+  frame(const SpriteProperties &properties = {}) const {
     if (!m_current) {
       throw std::logic_error(
-        "SpriteAnimator::play must be called before draw."
+        "SpriteAnimator::play must be called before frame()."
       );
     }
     if (m_outgoing) {
       const float progress =
         std::clamp(m_transitionElapsedMs / m_transitionDurationMs, 0.0f, 1.0f);
-      drawPlayback(*m_outgoing, properties, 1.0f - progress);
-      drawPlayback(*m_current, properties, progress);
-    } else {
-      drawPlayback(*m_current, properties, 1.0f);
+      return SpriteFrame(
+        makeSprite(*m_outgoing, properties, 1.0f - progress),
+        makeSprite(*m_current, properties, progress)
+      );
     }
+    return SpriteFrame(makeSprite(*m_current, properties, 1.0f));
   }
 
   std::optional<Animations> currentAnimation() const noexcept {
@@ -285,12 +337,9 @@ private:
     playback.elapsedMs = static_cast<float>(positionMs);
   }
 
-  void drawPlayback(
+  SpriteProperties makeSprite(
     const Playback &playback, const SpriteProperties &properties, float opacity
   ) const {
-    if (opacity <= 0.0f) {
-      return;
-    }
     const auto &frame =
       animationFor(playback.animation).frames[playback.frameIndex];
     const uint32_t column = frame.index % m_columns;
@@ -317,7 +366,7 @@ private:
     sprite.color =
       (sprite.color & 0xFFFFFF00) |
       static_cast<uint32_t>(std::lround(static_cast<float>(alpha) * opacity));
-    Render::Sprite(sprite);
+    return sprite;
   }
 
   TextureHandle m_spritesheet;

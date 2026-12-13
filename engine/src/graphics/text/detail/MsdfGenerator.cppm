@@ -1,4 +1,4 @@
-module;
+﻿module;
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_OUTLINE_H
@@ -6,7 +6,7 @@ module;
 #include <cstdint>
 #include <vector>
 
-export module cass.engine.graphics.text.msdf_generator;
+export module cass.engine.graphics.text.detail.msdf_generator;
 
 
 export namespace cass::engine {

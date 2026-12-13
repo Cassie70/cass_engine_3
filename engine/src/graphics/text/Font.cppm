@@ -11,7 +11,6 @@ module;
 
 export module cass.engine.graphics.text.font;
 
-export import cass.engine.graphics.renderer2d;
 export import cass.engine.graphics.types;
 export import cass.engine.graphics.vulkan.texture;
 
@@ -39,6 +38,11 @@ struct GlyphInfo {
   float pxRange = 6.0f;
 };
 
+/// A loaded font and its glyph atlases.
+///
+/// Drawing always targets the renderer of the running `Application`, so a font
+/// is not bound to one renderer and cannot outlive it: its atlas textures are
+/// GPU resources owned by that application.
 class Font : public std::enable_shared_from_this<Font> {
 public:
   ~Font();
@@ -47,24 +51,25 @@ public:
   Font &operator=(const Font &) = delete;
 
   /// Loads a TTF/OTF/TTC font and caches rasterized glyphs per requested size.
+  /// Drawing uses the renderer of the running `Application`; a font cannot be
+  /// bound to a specific one.
   static std::shared_ptr<Font> LoadFromFile(
-    Renderer2D &renderer, const std::filesystem::path &ttfPath,
-    float atlasGlyphSize = 48.0f, float pxRange = 6.0f
+    const std::filesystem::path &ttfPath, float atlasGlyphSize = 48.0f,
+    float pxRange = 6.0f
   );
 
   /// Loads a pre-generated msdf-atlas-gen JSON + PNG atlas using cass::Json and
   /// stb_image.
   static std::shared_ptr<Font> LoadFromAtlas(
-    Renderer2D &renderer, const std::filesystem::path &jsonPath,
-    const std::filesystem::path &pngPath
+    const std::filesystem::path &jsonPath, const std::filesystem::path &pngPath
   );
 
   void addFallback(const std::shared_ptr<Font> &fallbackFont);
 
   void drawText(
-    Renderer2D &renderer, std::string_view text, Vec2 position, float fontSize,
-    const Color &color, const Color &outlineColor = Color::Transparent(),
-    float outlineWidth = 0.0f, float maxWidth = 0.0f, float lineSpacing = 1.0f,
+    std::string_view text, Vec2 position, float fontSize, const Color &color,
+    const Color &outlineColor = Color::Transparent(), float outlineWidth = 0.0f,
+    float maxWidth = 0.0f, float lineSpacing = 1.0f,
     TextAlign align = TextAlign::Left, float layer = 0.0f
   );
 
@@ -92,7 +97,6 @@ private:
     Font *ownerFont = nullptr;
   };
 
-  Renderer2D &m_renderer;
   FT_Face m_face = nullptr;
   bool m_isScalable = true;
   float m_atlasGlyphSize = 48.0f;
@@ -111,7 +115,7 @@ private:
   std::unordered_map<uint64_t, float> m_kerningCache;
   std::vector<std::shared_ptr<Font>> m_fallbacks;
 
-  explicit Font(Renderer2D &renderer);
+  Font();
 
   ResolvedGlyph resolveCodepoint(uint32_t codepoint);
   ResolvedGlyph resolveCodepointAtSize(uint32_t codepoint, uint32_t pixelSize);

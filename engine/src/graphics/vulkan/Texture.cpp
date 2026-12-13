@@ -10,7 +10,6 @@ module;
 #include <stdexcept>
 #include <vector>
 
-
 module cass.engine.graphics.vulkan.texture;
 
 import cass.engine.graphics.vulkan.gpu_buffer;

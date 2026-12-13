@@ -44,12 +44,6 @@ struct alignas(16) DrawInstanceData {
 };
 static_assert(sizeof(DrawInstanceData) == 96);
 
-struct RenderStats {
-  uint32_t drawCalls = 0;
-  uint32_t instanceCount = 0;
-  uint32_t activeTextures = 0;
-};
-
 class Renderer2D {
 public:
   static constexpr uint32_t kMaxFramesInFlight = 2;

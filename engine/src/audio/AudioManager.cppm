@@ -11,6 +11,36 @@ export import cass.engine.graphics.types;
 
 export namespace cass::engine {
 
+/// Typed handle to a sound loaded on a specific channel. The channel is part of
+/// the type, so a sound from one channel cannot be passed to another.
+///
+/// Handles are created by `AudioManager` only. A handle never outlives the
+/// manager: using one after `AudioManager::Shutdown()` throws instead of
+/// reaching a dangling engine.
+template <auto Channel>
+  requires std::is_enum_v<decltype(Channel)>
+class AudioSoundHandle {
+public:
+  AudioSoundHandle() = default;
+
+  explicit operator bool() const noexcept { return m_id != 0; }
+  friend bool
+  operator==(const AudioSoundHandle &, const AudioSoundHandle &) = default;
+
+  std::uint64_t id() const noexcept { return m_id; }
+
+private:
+  friend class AudioManager;
+
+  explicit AudioSoundHandle(std::uint64_t id) : m_id(id) {}
+
+  static AudioSoundHandle fromId(std::uint64_t id) noexcept {
+    return AudioSoundHandle(id);
+  }
+
+  std::uint64_t m_id = 0;
+};
+
 class AudioManager {
 public:
   static void Initialize(const AudioManagerConfig &config = {});

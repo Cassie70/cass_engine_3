@@ -13,7 +13,6 @@ module;
 #include <unordered_map>
 #include <utility>
 
-
 module cass.engine.audio.audio_manager;
 
 import cass.engine.audio.detail.audio_channel;

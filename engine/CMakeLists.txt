@@ -16,90 +16,19 @@ add_subdirectory(dependencies/glfw)
 add_subdirectory(dependencies/cass/json)
 add_subdirectory(dependencies/freetype)
 
-# The engine is a C++20 modules library: every header is a module interface unit
-# (FILE_SET CXX_MODULES) and every translation unit is a module implementation
-# unit. Third-party and standard library headers stay in each module's global
-# module fragment, so they are never attached to a named module.
-add_library(engine)
+find_package(Vulkan REQUIRED)
 
-target_sources(engine
-  PUBLIC
-    FILE_SET CXX_MODULES FILES
-      src/audio/AudioTypes.cppm
-      src/audio/AudioManager.cppm
-      src/audio/detail/AudioChannel.cppm
-      src/audio/detail/AudioSound.cppm
-      src/core/Application.cppm
-      src/core/Time.cppm
-      src/event/Event.cppm
-      src/event/EventType.cppm
-      src/event/GamepadEvent.cppm
-      src/event/KeyEvent.cppm
-      src/event/MouseEvent.cppm
-      src/graphics/Camera2D.cppm
-      src/graphics/Render.cppm
-      src/graphics/Renderer2D.cppm
-      src/graphics/SpriteAnimation.cppm
-      src/graphics/Types.cppm
-      src/graphics/text/Font.cppm
-      src/graphics/text/MsdfGenerator.cppm
-      src/graphics/vulkan/GpuBuffer.cppm
-      src/graphics/vulkan/Swapchain.cppm
-      src/graphics/vulkan/Texture.cppm
-      src/graphics/vulkan/TextureRegistry.cppm
-      src/graphics/vulkan/VulkanContext.cppm
-      src/input/Gamepad.cppm
-      src/input/Key.cppm
-      src/input/Mouse.cppm
-      src/window/Window.cppm
-      src/window/WindowProperties.cppm
-  PRIVATE
-    src/audio/AudioManager.cpp
-    src/audio/detail/AudioChannel.cpp
-    src/audio/detail/AudioSound.cpp
-    src/core/Application.cpp
-    src/core/Time.cpp
-    src/graphics/Render.cpp
-    src/graphics/Renderer2D.cpp
-    src/graphics/SpriteAnimation.cpp
-    src/graphics/text/Font.cpp
-    src/graphics/text/MsdfGenerator.cpp
-    src/graphics/vulkan/GpuBuffer.cpp
-    src/graphics/vulkan/Swapchain.cpp
-    src/graphics/vulkan/Texture.cpp
-    src/graphics/vulkan/TextureRegistry.cpp
-    src/graphics/vulkan/VulkanContext.cpp
-    src/window/Window.cpp
-    dependencies/miniaudio/miniaudio.c
-)
-
-set_target_properties(engine PROPERTIES
-  C_STANDARD 11
-  C_STANDARD_REQUIRED ON
-  CXX_SCAN_FOR_MODULES ON
-)
-
-target_compile_features(engine PUBLIC cxx_std_23)
-
-# Solo importa a las unidades del motor que incluyen glfw3.h.
-target_compile_definitions(engine PRIVATE GLFW_INCLUDE_NONE)
-
-# Project headers are modules and are reached through `import`, never through the
-# include path. Las raíces de terceros quedan privadas: el código de juego no
-# necesita ninguna cabecera de dependencia, de modo que <GLFW/glfw3.h> (ni su
-# forma larga <glfw/include/GLFW/glfw3.h>) no es alcanzable desde `app`. Si algún
-# día el juego necesita una cabecera de terceros, conviene exponerla
-# explícitamente en lugar de reabrir estas rutas.
-target_include_directories(engine PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/dependencies
-  ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/stb
-)
-
+# ---------------------------------------------------------------------------
+# Shaders
+#
+# Compiled artifacts land in the build tree, never in the source tree: a build
+# must not modify `src/`.
+# ---------------------------------------------------------------------------
+set(SHADER_SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders")
 set(SHADER_OUTPUT_DIR "${CMAKE_BINARY_DIR}/shaders")
 file(TO_CMAKE_PATH "${SHADER_OUTPUT_DIR}" SHADER_OUTPUT_DIR)
-target_compile_definitions(
-  engine PRIVATE "CASS_SHADER_DIRECTORY=\"${SHADER_OUTPUT_DIR}\""
-)
+
+set(COMPILED_SPIRV "${SHADER_OUTPUT_DIR}/renderer2d.spv")
 
 find_program(SLANGC_EXECUTABLE slangc
   HINTS
@@ -109,29 +38,42 @@ find_program(SLANGC_EXECUTABLE slangc
 
 if(SLANGC_EXECUTABLE)
   add_custom_command(
-    OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/renderer2d.spv"
+    OUTPUT "${COMPILED_SPIRV}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SHADER_OUTPUT_DIR}"
     COMMAND ${SLANGC_EXECUTABLE}
-      "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/renderer2d.slang"
+      "${SHADER_SOURCE_DIR}/renderer2d.slang"
       -target spirv -profile spirv_1_4 -emit-spirv-directly
       -fvk-use-entrypoint-name -entry vertMain -entry fragMain
-      -o "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/renderer2d.spv"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/renderer2d.slang"
+      -o "${COMPILED_SPIRV}"
+    DEPENDS "${SHADER_SOURCE_DIR}/renderer2d.slang"
     COMMENT "Compiling renderer2d.slang to SPIR-V"
+    VERBATIM
   )
-  add_custom_target(
-    compile_shaders
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/renderer2d.spv"
+  add_custom_target(compile_shaders DEPENDS "${COMPILED_SPIRV}")
+else()
+  # Without slangc, fall back to the committed SPIR-V so a fresh checkout still
+  # runs; it is copied into the build tree and never written back to `src/`.
+  add_custom_target(compile_shaders
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${SHADER_OUTPUT_DIR}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+      "${SHADER_SOURCE_DIR}/renderer2d.spv" "${COMPILED_SPIRV}"
+    COMMENT "Copying prebuilt renderer2d.spv"
+    VERBATIM
   )
 endif()
 
+# Copy the remaining shader assets (sources and auxiliary SPIR-V). The
+# `renderer2d.spv` output is excluded: it is produced by `compile_shaders` and a
+# stale committed copy must never overwrite it.
 file(GLOB_RECURSE SHADER_FILES CONFIGURE_DEPENDS
-  "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/*"
+  "${SHADER_SOURCE_DIR}/*"
 )
+list(REMOVE_ITEM SHADER_FILES "${SHADER_SOURCE_DIR}/renderer2d.spv")
 
 set(SHADER_COPY_COMMANDS)
 foreach(shader IN LISTS SHADER_FILES)
   file(RELATIVE_PATH shader_relative_path
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders"
+    "${SHADER_SOURCE_DIR}"
     "${shader}"
   )
   get_filename_component(shader_relative_directory "${shader_relative_path}" DIRECTORY)
@@ -151,23 +93,163 @@ add_custom_target(copy_shaders ALL
   VERBATIM
 )
 
-if(TARGET compile_shaders)
-  add_dependencies(copy_shaders compile_shaders)
-endif()
+add_dependencies(copy_shaders compile_shaders)
 
-find_package(Vulkan REQUIRED)
+# ---------------------------------------------------------------------------
+# Layering
+#
+# The engine is a C++ modules library split in three static libraries so that
+# the public/private boundary is enforced by the build, not by convention:
+#
+#   engine_core    value types, window, input, events, textures, Vulkan context
+#   engine_detail  renderer, swapchain, audio backends, MSDF generator
+#   engine         the game-facing API (Render, Application, Font, Audio, ...)
+#
+# `engine_detail` is linked into `engine` PRIVATE, so its module directories are
+# used while compiling the engine and are not propagated to a consumer: `import
+# cass.engine.graphics.renderer2d;` from a game does not resolve. CMake 3.28+
+# allows a single CXX_MODULES file set per target, so layering is what keeps the
+# detail modules out of reach; a single target cannot express that split.
+#
+# There is intentionally no umbrella module: a game imports exactly the modules
+# it uses (`cass.engine.graphics.render`, `cass.engine.core.application`, ...),
+# and each public module re-exports only the value types of its own API surface.
+# ---------------------------------------------------------------------------
 
-# GLFW es un detalle de implementación: sus cabeceras solo llegan a las unidades
-# del propio `engine`. El código de juego usa `Window`, `GamepadId`, `Key` y
-# `Mouse`, así que incluir <GLFW/glfw3.h> desde `app` es ahora un error de
-# compilación. `engine` es estática, de modo que CMake sigue poniendo glfw en la
-# línea de enlazado del consumidor (como $<LINK_ONLY:glfw>) sin propagar sus
-# rutas de inclusión.
-target_link_libraries(engine
+# --- engine_core -----------------------------------------------------------
+add_library(engine_core STATIC)
+
+target_sources(engine_core
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+      src/audio/AudioTypes.cppm
+      src/event/Event.cppm
+      src/event/GamepadEvent.cppm
+      src/event/KeyEvent.cppm
+      src/event/MouseEvent.cppm
+      src/graphics/Camera2D.cppm
+      src/graphics/Types.cppm
+      src/graphics/vulkan/GpuBuffer.cppm
+      src/graphics/vulkan/Texture.cppm
+      src/graphics/vulkan/TextureRegistry.cppm
+      src/graphics/vulkan/VulkanContext.cppm
+      src/input/Gamepad.cppm
+      src/input/Key.cppm
+      src/input/Mouse.cppm
+      src/window/Window.cppm
+      src/window/WindowProperties.cppm
+)
+
+target_sources(engine_core
+  PRIVATE
+    src/graphics/vulkan/GpuBuffer.cpp
+    src/graphics/vulkan/Texture.cpp
+    src/graphics/vulkan/TextureRegistry.cpp
+    src/graphics/vulkan/VulkanContext.cpp
+    src/window/Window.cpp
+)
+
+# --- engine_detail ---------------------------------------------------------
+add_library(engine_detail STATIC)
+
+target_sources(engine_detail
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+      src/audio/detail/AudioChannel.cppm
+      src/audio/detail/AudioSound.cppm
+      src/graphics/Renderer2D.cppm
+      src/graphics/detail/ActiveRenderer.cppm
+      src/graphics/text/detail/MsdfGenerator.cppm
+      src/graphics/vulkan/Swapchain.cppm
+)
+
+target_sources(engine_detail
+  PRIVATE
+    src/audio/detail/AudioChannel.cpp
+    src/audio/detail/AudioSound.cpp
+    src/graphics/Renderer2D.cpp
+    src/graphics/detail/ActiveRenderer.cpp
+    src/graphics/text/detail/MsdfGenerator.cpp
+    src/graphics/vulkan/Swapchain.cpp
+    dependencies/miniaudio/miniaudio.c
+)
+
+# --- engine (public facade) ------------------------------------------------
+add_library(engine STATIC)
+
+target_sources(engine
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+      src/audio/AudioManager.cppm
+      src/core/Application.cppm
+      src/core/Time.cppm
+      src/graphics/Drawables.cppm
+      src/graphics/Render.cppm
+      src/graphics/SpriteAnimation.cppm
+      src/graphics/text/Font.cppm
+)
+
+target_sources(engine
+  PRIVATE
+    src/audio/AudioManager.cpp
+    src/core/Application.cpp
+    src/core/Time.cpp
+    src/graphics/Render.cpp
+    src/graphics/SpriteAnimation.cpp
+    src/graphics/text/Font.cpp
+)
+
+foreach(lib engine_core engine_detail engine)
+  set_target_properties(${lib} PROPERTIES
+    C_STANDARD 11
+    C_STANDARD_REQUIRED ON
+    CXX_SCAN_FOR_MODULES ON
+  )
+  target_compile_features(${lib} PUBLIC cxx_std_23)
+
+  # Solo importa a las unidades del motor que incluyen glfw3.h.
+  target_compile_definitions(${lib} PRIVATE GLFW_INCLUDE_NONE)
+
+  # Project headers are modules and are reached through `import`, never through
+  # the include path. Las raíces de terceros quedan privadas: el código de juego
+  # no necesita ninguna cabecera de dependencia, de modo que <GLFW/glfw3.h> (ni
+  # su forma larga <glfw/include/GLFW/glfw3.h>) no es alcanzable desde `app`.
+  target_include_directories(${lib} PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/dependencies
+    ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/stb
+  )
+endforeach()
+
+target_compile_definitions(
+  engine_detail PRIVATE "CASS_SHADER_DIRECTORY=\"${SHADER_OUTPUT_DIR}\""
+)
+
+# The texture layer is public and its Vulkan members are private, so consumers
+# only need the Vulkan package when they link, not when they import.
+target_link_libraries(engine_core
   PRIVATE
     glfw
   PUBLIC
     Vulkan::Vulkan
-    cass::json
+)
+
+target_link_libraries(engine_detail
+  PRIVATE
     freetype
+    glfw
+  PUBLIC
+    engine_core
+)
+
+# `engine_detail` is PRIVATE: a game gets its symbols on the link line but not
+# its module directories, so the detail modules cannot be imported.
+target_link_libraries(engine
+  PRIVATE
+    engine_detail
+    freetype
+    cass::json
+    glfw
+  PUBLIC
+    engine_core
+    Vulkan::Vulkan
 )

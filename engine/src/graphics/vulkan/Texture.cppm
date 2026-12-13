@@ -81,6 +81,11 @@ private:
   );
 };
 
+/// Reference-counted GPU texture.
+///
+/// The handle keeps the texture alive but not the device that owns it: a
+/// `TextureHandle` must not outlive the `Application` it came from, because
+/// destroying it afterwards would touch Vulkan objects from a dead context.
 using TextureHandle = std::shared_ptr<Texture>;
 
 } // namespace cass::engine

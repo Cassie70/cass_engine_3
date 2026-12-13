@@ -26,6 +26,12 @@
             }
         },
         {
+            "name": "clangd",
+            "displayName": "Clangd IntelliSense",
+            "inherits": "clang-debug",
+            "binaryDir": "${sourceDir}/build/clangd"
+        },
+        {
             "name": "Custom configure preset",
             "displayName": "Custom configure preset",
             "description": "Sets Ninja generator, build and install directory",

@@ -2,7 +2,6 @@ module;
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_OUTLINE_H
-#include <cass/json/include/cass/json.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -18,8 +17,10 @@ module;
 
 module cass.engine.graphics.text.font;
 
+import cass.json;
+import cass.engine.graphics.detail.active_renderer;
 import cass.engine.graphics.renderer2d;
-import cass.engine.graphics.text.msdf_generator;
+import cass.engine.graphics.text.detail.msdf_generator;
 
 namespace cass::engine {
 
@@ -120,7 +121,7 @@ bool isIgnoredControlOrSelector(uint32_t cp) {
 
 } // namespace
 
-Font::Font(Renderer2D &renderer) : m_renderer(renderer) {}
+Font::Font() = default;
 
 Font::~Font() {
   if (m_face != nullptr) {
@@ -130,10 +131,9 @@ Font::~Font() {
 }
 
 std::shared_ptr<Font> Font::LoadFromFile(
-  Renderer2D &renderer, const std::filesystem::path &ttfPath,
-  float atlasGlyphSize, float pxRange
+  const std::filesystem::path &ttfPath, float atlasGlyphSize, float pxRange
 ) {
-  auto font = std::shared_ptr<Font>(new Font(renderer));
+  auto font = std::shared_ptr<Font>(new Font());
   font->m_atlasGlyphSize = std::max(16.0f, atlasGlyphSize);
   font->m_pxRange = std::max(2.0f, pxRange);
 
@@ -185,8 +185,7 @@ std::shared_ptr<Font> Font::LoadFromFile(
 }
 
 std::shared_ptr<Font> Font::LoadFromAtlas(
-  Renderer2D &renderer, const std::filesystem::path &jsonPath,
-  const std::filesystem::path &pngPath
+  const std::filesystem::path &jsonPath, const std::filesystem::path &pngPath
 ) {
   auto parsed = cass::Json::file(jsonPath);
   if (!parsed) {
@@ -196,8 +195,9 @@ std::shared_ptr<Font> Font::LoadFromAtlas(
   }
 
   const cass::Json &root = *parsed;
-  auto font = std::shared_ptr<Font>(new Font(renderer));
-  TextureHandle atlasTex = renderer.loadTexture(pngPath, TextureFilter::Linear);
+  auto font = std::shared_ptr<Font>(new Font());
+  TextureHandle atlasTex =
+    detail::activeRenderer().loadTexture(pngPath, TextureFilter::Linear);
 
   const auto &atlas = root["atlas"];
   double atlasW = jsonNumber(atlas["width"]);
@@ -317,7 +317,7 @@ bool Font::packIntoPages(
   AtlasPage newPage;
   newPage.width = kPageSize;
   newPage.height = kPageSize;
-  newPage.texture = m_renderer.createEmptyTexture(
+  newPage.texture = detail::activeRenderer().createEmptyTexture(
     kPageSize, kPageSize, filter, TextureWrap::ClampToEdge
   );
   newPage.cursorX = kPad;
@@ -734,9 +734,9 @@ float Font::getKerning(
 }
 
 void Font::drawText(
-  Renderer2D &renderer, std::string_view text, Vec2 position, float fontSize,
-  const Color &color, const Color &outlineColor, float outlineWidth,
-  float maxWidth, float lineSpacing, TextAlign align, float layer
+  std::string_view text, Vec2 position, float fontSize, const Color &color,
+  const Color &outlineColor, float outlineWidth, float maxWidth,
+  float lineSpacing, TextAlign align, float layer
 ) {
   if (text.empty() || fontSize <= 0.0f) {
     return;
@@ -899,7 +899,7 @@ void Font::drawText(
       inst.mode = static_cast<uint32_t>(RenderMode::MSDFText);
     }
 
-    renderer.submitInstance(inst, layer);
+    detail::activeRenderer().submitInstance(inst, layer);
   }
 }
 

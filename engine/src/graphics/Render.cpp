@@ -2,52 +2,37 @@ module;
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
-#include <stdexcept>
 #include <string_view>
 
 module cass.engine.graphics.render;
 
+import cass.engine.graphics.detail.active_renderer;
+import cass.engine.graphics.renderer2d;
+
 namespace cass::engine {
 
 namespace {
-Renderer2D *s_activeRenderer = nullptr;
-
-Color unpackRgba(uint32_t rgba) {
-  constexpr float kByteToFloat = 1.0f / 255.0f;
-  return {
-    static_cast<float>((rgba >> 24) & 0xFF) * kByteToFloat,
-    static_cast<float>((rgba >> 16) & 0xFF) * kByteToFloat,
-    static_cast<float>((rgba >> 8) & 0xFF) * kByteToFloat,
-    static_cast<float>(rgba & 0xFF) * kByteToFloat,
-  };
-}
+using detail::activeRenderer;
 } // namespace
 
-void Render::BindRenderer(Renderer2D *renderer) { s_activeRenderer = renderer; }
-
-Renderer2D &Render::active() {
-  if (s_activeRenderer == nullptr) {
-    throw std::runtime_error(
-      "Render::active() called with no active Renderer2D bound."
-    );
-  }
-  return *s_activeRenderer;
-}
-
 void Render::SetClearColor(uint32_t rgba) {
-  active().setClearColor(unpackRgba(rgba));
+  activeRenderer().setClearColor(Color::FromHex(rgba));
 }
 
-void Render::BeginCamera(const Camera2D &camera) { active().setCamera(camera); }
+void Render::BeginCamera(const Camera2D &camera) {
+  activeRenderer().setCamera(camera);
+}
 
-void Render::EndCamera() { active().resetCamera(); }
+void Render::EndCamera() { activeRenderer().resetCamera(); }
 
-void Render::PushClipRect(const RectF &rect) { active().pushClipRect(rect); }
+void Render::PushClipRect(const RectF &rect) {
+  activeRenderer().pushClipRect(rect);
+}
 
-void Render::PopClipRect() { active().popClipRect(); }
+void Render::PopClipRect() { activeRenderer().popClipRect(); }
 
 void Render::Sprite(const SpriteProperties &properties) {
-  auto &r = active();
+  auto &r = activeRenderer();
   TextureHandle tex =
     properties.texture ? properties.texture : r.getWhiteTexture();
 
@@ -68,7 +53,7 @@ void Render::Sprite(const SpriteProperties &properties) {
   inst.size = size;
   inst.uvMin = {u0, v0};
   inst.uvMax = {u1, v1};
-  inst.color = unpackRgba(properties.color);
+  inst.color = Color::FromHex(properties.color);
   inst.pivot = properties.pivot;
   inst.rotation = properties.rotation;
   inst.cornerRadius = properties.cornerRadius;
@@ -78,19 +63,25 @@ void Render::Sprite(const SpriteProperties &properties) {
   r.submitInstance(inst, properties.layer);
 }
 
+void Render::AnimatedSprite(const SpriteFrame &frame) {
+  for (const SpriteProperties &sprite : frame) {
+    Render::Sprite(sprite);
+  }
+}
+
 void Render::Rectangle(const RectangleProperties &properties) {
   DrawInstanceData inst;
   inst.pos = properties.position;
   inst.size = properties.size;
-  inst.color = unpackRgba(properties.color);
-  inst.borderColor = unpackRgba(properties.borderColor);
+  inst.color = Color::FromHex(properties.color);
+  inst.borderColor = Color::FromHex(properties.borderColor);
   inst.borderWidth = properties.borderWidth;
   inst.cornerRadius = properties.cornerRadius;
   inst.rotation = properties.rotation;
   inst.pivot = properties.pivot;
   inst.mode = static_cast<uint32_t>(RenderMode::RectSDF);
 
-  active().submitInstance(inst, properties.layer);
+  activeRenderer().submitInstance(inst, properties.layer);
 }
 
 void Render::Circle(const CircleProperties &properties) {
@@ -100,13 +91,13 @@ void Render::Circle(const CircleProperties &properties) {
     properties.radius * 2.0f * properties.scale.x,
     properties.radius * 2.0f * properties.scale.y
   };
-  inst.color = unpackRgba(properties.color);
-  inst.borderColor = unpackRgba(properties.borderColor);
+  inst.color = Color::FromHex(properties.color);
+  inst.borderColor = Color::FromHex(properties.borderColor);
   inst.borderWidth = properties.borderWidth;
   inst.pivot = properties.pivot;
   inst.mode = static_cast<uint32_t>(RenderMode::CircleSDF);
 
-  active().submitInstance(inst, properties.layer);
+  activeRenderer().submitInstance(inst, properties.layer);
 }
 
 void Render::Line(const LineProperties &properties) {
@@ -121,13 +112,13 @@ void Render::Line(const LineProperties &properties) {
   DrawInstanceData inst;
   inst.pos = center;
   inst.size = {len + properties.thickness, properties.thickness};
-  inst.color = unpackRgba(properties.color);
+  inst.color = Color::FromHex(properties.color);
   inst.pivot = {0.5f, 0.5f};
   inst.rotation = angle;
   inst.cornerRadius = properties.thickness * 0.5f;
   inst.mode = static_cast<uint32_t>(RenderMode::RectSDF);
 
-  active().submitInstance(inst, properties.layer);
+  activeRenderer().submitInstance(inst, properties.layer);
 }
 
 void Render::Text(const TextProperties &properties) {
@@ -135,8 +126,8 @@ void Render::Text(const TextProperties &properties) {
     return;
   }
   properties.font->drawText(
-    active(), properties.text, properties.position, properties.fontSize,
-    unpackRgba(properties.color), unpackRgba(properties.outlineColor),
+    properties.text, properties.position, properties.fontSize,
+    Color::FromHex(properties.color), Color::FromHex(properties.outlineColor),
     properties.outlineWidth, properties.maxWidth, properties.lineSpacing,
     properties.align, properties.layer
   );
@@ -145,30 +136,32 @@ void Render::Text(const TextProperties &properties) {
 TextureHandle Render::LoadTexture(
   const std::filesystem::path &path, TextureFilter filter, TextureWrap wrap
 ) {
-  return active().loadTexture(path, filter, wrap);
+  return activeRenderer().loadTexture(path, filter, wrap);
 }
 
 TextureHandle Render::CreateTexture(
   uint32_t width, uint32_t height, const void *rgbaPixels, TextureFilter filter,
   TextureWrap wrap
 ) {
-  return active().createTexture(width, height, rgbaPixels, filter, wrap);
+  return activeRenderer().createTexture(
+    width, height, rgbaPixels, filter, wrap
+  );
 }
 
 FontHandle Render::LoadFont(
   const std::filesystem::path &ttfPath, float atlasGlyphSize, float pxRange
 ) {
-  return Font::LoadFromFile(active(), ttfPath, atlasGlyphSize, pxRange);
+  return Font::LoadFromFile(ttfPath, atlasGlyphSize, pxRange);
 }
 
 FontHandle Render::LoadFontAtlas(
   const std::filesystem::path &jsonPath, const std::filesystem::path &pngPath
 ) {
-  return Font::LoadFromAtlas(active(), jsonPath, pngPath);
+  return Font::LoadFromAtlas(jsonPath, pngPath);
 }
 
-RenderStats Render::GetStats() { return active().getStats(); }
+RenderStats Render::GetStats() { return activeRenderer().getStats(); }
 
-Vec2 Render::GetViewportSize() { return active().getViewportSize(); }
+Vec2 Render::GetViewportSize() { return activeRenderer().getViewportSize(); }
 
 } // namespace cass::engine

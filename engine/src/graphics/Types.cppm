@@ -66,4 +66,11 @@ struct RectF {
   float height = 0.0f;
 };
 
+/// Renderer statistics for the last recorded frame.
+struct RenderStats {
+  uint32_t drawCalls = 0;
+  uint32_t instanceCount = 0;
+  uint32_t activeTextures = 0;
+};
+
 } // namespace cass::engine

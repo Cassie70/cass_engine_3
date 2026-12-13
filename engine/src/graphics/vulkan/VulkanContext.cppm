@@ -4,7 +4,6 @@ module;
 #include <functional>
 #include <vulkan/vulkan_raii.hpp>
 
-
 export module cass.engine.graphics.vulkan.vulkan_context;
 
 export import cass.engine.window.window;

@@ -12,7 +12,6 @@ module;
 #include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
-
 module cass.engine.graphics.renderer2d;
 
 import cass.engine.graphics.vulkan.swapchain;

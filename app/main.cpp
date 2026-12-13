@@ -8,16 +8,15 @@
 
 import cass.engine.audio.audio_manager;
 import cass.engine.core.application;
-import cass.engine.event.gamepad_event;
-import cass.engine.event.key_event;
+import cass.engine.event.event;
 import cass.engine.graphics.render;
 import cass.engine.graphics.sprite_animation;
 import cass.engine.input.gamepad;
+import cass.engine.input.key;
 
 enum class Direction { UP, DOWN, LEFT, RIGHT };
 enum class GameAudioChannel { Effects, Music };
 
-// Cada valor del enum es una animación del animador, como los canales de audio.
 enum class DiablitoAnimation {
   IdleFront,
   IdleRight,
@@ -126,7 +125,6 @@ public:
 
     m_spriteAnimator.play(DiablitoAnimation::IdleFront);
 
-    // Load system font + color emoji fallback if available
     const std::filesystem::path winUiFont = "C:/Windows/Fonts/segoeui.ttf";
     const std::filesystem::path winEmojiFont = "C:/Windows/Fonts/seguiemj.ttf";
     if (std::filesystem::exists(winUiFont)) {
@@ -211,12 +209,12 @@ private:
     // --- World Space (Game) ---
     Render::BeginCamera(m_camera);
 
-    m_spriteAnimator.draw({
+    Render::AnimatedSprite(m_spriteAnimator.frame({
       .position = m_spritePosition,
       .size = {100, 100},
       .pivot = {0.5, 0.5},
       .flipX = flip,
-    });
+    }));
 
     Render::EndCamera();
 
@@ -278,75 +276,64 @@ private:
     showInfo(deltaTime);
   }
 
-  void onEvent(Event &event) override {
+  void onEvent(const Event &event) override {
     ++m_eventCount;
-    switch (event.getType()) {
-    case EventType::KeyPressed: {
-      auto &keyEvent = static_cast<KeyPressedEvent &>(event);
-      if (keyEvent.getKey() == Key::Space) {
-        AudioManager::Play(m_machineGun);
-        m_lastEvent = "Machine gun sound";
-        break;
+    // El visitante debe cubrir todos los tipos de Event: si añades uno al motor
+    // y no lo manejas aquí, no compila.
+    dispatchEvent(
+      event,
+      Overloaded{
+        [this](const KeyPressedEvent &keyEvent) {
+          if (keyEvent.key == Key::Space) {
+            AudioManager::Play(m_machineGun);
+            m_lastEvent = "Machine gun sound";
+            return;
+          }
+          m_lastEvent = "Key pressed";
+        },
+        [this](const KeyReleasedEvent &) { m_lastEvent = "Key released"; },
+        [this](const KeyRepeatedEvent &keyEvent) {
+          if (
+            keyEvent.key == Key::Space && !AudioManager::IsPlaying(m_machineGun)
+          ) {
+            AudioManager::Play(m_machineGun);
+            m_lastEvent = "Machine gun sound";
+            return;
+          }
+          m_lastEvent = "Key pressed";
+        },
+        [this](const TextInputEvent &) { m_lastEvent = "Text input"; },
+        [this](const MouseButtonPressedEvent &) {
+          m_lastEvent = "Mouse button pressed";
+        },
+        [this](const MouseButtonReleasedEvent &) {
+          m_lastEvent = "Mouse button released";
+        },
+        [this](const MouseMovedEvent &) { m_lastEvent = "Mouse moved"; },
+        [this](const MouseScrolledEvent &) { m_lastEvent = "Mouse scrolled"; },
+        [this](const GamepadConnectedEvent &gamepadEvent) {
+          m_lastEvent = std::format(
+            "Gamepad {} connected",
+            // Se muestra numerado desde 1, como los nombres del enum.
+            toInt(gamepadEvent.gamepad) + 1
+          );
+        },
+        [this](const GamepadDisconnectedEvent &gamepadEvent) {
+          m_lastEvent = std::format(
+            "Gamepad {} disconnected", toInt(gamepadEvent.gamepad) + 1
+          );
+        },
+        [this](const GamepadButtonPressedEvent &) {
+          m_lastEvent = "Gamepad button pressed";
+        },
+        [this](const GamepadButtonReleasedEvent &) {
+          m_lastEvent = "Gamepad button released";
+        },
+        [this](const GamepadAxisMovedEvent &) {
+          m_lastEvent = "Gamepad axis moved";
+        },
       }
-      m_lastEvent = "Key pressed";
-      break;
-    }
-    case EventType::KeyReleased:
-      m_lastEvent = "Key released";
-      break;
-    case EventType::KeyRepeated: {
-      m_lastEvent = "Key repeated";
-
-      auto &keyEvent = static_cast<KeyRepeatedEvent &>(event);
-      if (
-        keyEvent.getKey() == Key::Space &&
-        !AudioManager::IsPlaying(m_machineGun)
-      ) {
-        AudioManager::Play(m_machineGun);
-        m_lastEvent = "Machine gun sound";
-        break;
-      }
-      m_lastEvent = "Key pressed";
-      break;
-    }
-    case EventType::TextInput:
-      m_lastEvent = "Text input";
-      break;
-    case EventType::MouseButtonPressed:
-      m_lastEvent = "Mouse button pressed";
-      break;
-    case EventType::MouseButtonReleased:
-      m_lastEvent = "Mouse button released";
-      break;
-    case EventType::MouseMoved:
-      m_lastEvent = "Mouse moved";
-      break;
-    case EventType::MouseScrolled:
-      m_lastEvent = "Mouse scrolled";
-      break;
-    case EventType::GamepadConnected:
-      m_lastEvent = std::format(
-        "Gamepad {} connected",
-        // Se muestra numerado desde 1, como los nombres del enum.
-        toInt(static_cast<GamepadConnectedEvent &>(event).getGamepad()) + 1
-      );
-      break;
-    case EventType::GamepadDisconnected:
-      m_lastEvent = std::format(
-        "Gamepad {} disconnected",
-        toInt(static_cast<GamepadDisconnectedEvent &>(event).getGamepad()) + 1
-      );
-      break;
-    case EventType::GamepadButtonPressed:
-      m_lastEvent = "Gamepad button pressed";
-      break;
-    case EventType::GamepadButtonReleased:
-      m_lastEvent = "Gamepad button released";
-      break;
-    case EventType::GamepadAxisMoved:
-      m_lastEvent = "Gamepad axis moved";
-      break;
-    }
+    );
   }
 
   void showInfo(float deltaTime) {
@@ -375,4 +362,4 @@ int main() {
     return 1;
   }
   return 0;
-};
+}

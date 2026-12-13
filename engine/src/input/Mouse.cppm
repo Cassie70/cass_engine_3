@@ -1,20 +1,23 @@
 module;
-#ifndef GLFW_INCLUDE_NONE
-#define GLFW_INCLUDE_NONE
-#endif
-#include <GLFW/glfw3.h>
+#include <cstddef>
 
 export module cass.engine.input.mouse;
 
 export namespace cass::engine {
+
+/// Mouse button, independent of the windowing backend.
 enum class Mouse {
-  Left = GLFW_MOUSE_BUTTON_LEFT,
-  Right = GLFW_MOUSE_BUTTON_RIGHT,
-  Middle = GLFW_MOUSE_BUTTON_MIDDLE,
-  Button4 = GLFW_MOUSE_BUTTON_4,
-  Button5 = GLFW_MOUSE_BUTTON_5,
-  Button6 = GLFW_MOUSE_BUTTON_6,
-  Button7 = GLFW_MOUSE_BUTTON_7,
-  Button8 = GLFW_MOUSE_BUTTON_8
+  Left,
+  Right,
+  Middle,
+  Button4,
+  Button5,
+  Button6,
+  Button7,
+  Button8,
 };
-}
+
+inline constexpr std::size_t mouseButtonCount =
+  static_cast<std::size_t>(Mouse::Button8) + 1;
+
+} // namespace cass::engine
