@@ -81,11 +81,16 @@ set_target_properties(engine PROPERTIES
 
 target_compile_features(engine PUBLIC cxx_std_23)
 
-target_compile_definitions(engine PUBLIC GLFW_INCLUDE_NONE)
+# Solo importa a las unidades del motor que incluyen glfw3.h.
+target_compile_definitions(engine PRIVATE GLFW_INCLUDE_NONE)
 
-# Only third-party include roots are needed now; project headers are modules and
-# are reached through `import`, never through the include path.
-target_include_directories(engine PUBLIC
+# Project headers are modules and are reached through `import`, never through the
+# include path. Las raíces de terceros quedan privadas: el código de juego no
+# necesita ninguna cabecera de dependencia, de modo que <GLFW/glfw3.h> (ni su
+# forma larga <glfw/include/GLFW/glfw3.h>) no es alcanzable desde `app`. Si algún
+# día el juego necesita una cabecera de terceros, conviene exponerla
+# explícitamente en lugar de reabrir estas rutas.
+target_include_directories(engine PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/dependencies
   ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/stb
 )
@@ -152,9 +157,17 @@ endif()
 
 find_package(Vulkan REQUIRED)
 
-target_link_libraries(engine PUBLIC
-  glfw
-  Vulkan::Vulkan
-  cass::json
-  freetype
+# GLFW es un detalle de implementación: sus cabeceras solo llegan a las unidades
+# del propio `engine`. El código de juego usa `Window`, `GamepadId`, `Key` y
+# `Mouse`, así que incluir <GLFW/glfw3.h> desde `app` es ahora un error de
+# compilación. `engine` es estática, de modo que CMake sigue poniendo glfw en la
+# línea de enlazado del consumidor (como $<LINK_ONLY:glfw>) sin propagar sus
+# rutas de inclusión.
+target_link_libraries(engine
+  PRIVATE
+    glfw
+  PUBLIC
+    Vulkan::Vulkan
+    cass::json
+    freetype
 )

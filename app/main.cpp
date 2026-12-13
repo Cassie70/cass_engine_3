@@ -1,5 +1,3 @@
-#include <GLFW/glfw3.h>
-
 #include <cmath>
 #include <cstdint>
 #include <exception>
@@ -14,24 +12,28 @@ import cass.engine.event.gamepad_event;
 import cass.engine.event.key_event;
 import cass.engine.graphics.render;
 import cass.engine.graphics.sprite_animation;
+import cass.engine.input.gamepad;
 
 enum class Direction { UP, DOWN, LEFT, RIGHT };
 enum class GameAudioChannel { Effects, Music };
+
+// Cada valor del enum es una animación del animador, como los canales de audio.
+enum class DiablitoAnimation {
+  IdleFront,
+  IdleRight,
+  IdleUp,
+  WalkFront,
+  WalkRight,
+  WalkUp,
+};
 
 using namespace cass::engine;
 
 class App : public Application {
 private:
   TextureHandle m_spriteTex;
-  SpriteAnimator m_spriteAnimator;
+  SpriteAnimator<DiablitoAnimation> m_spriteAnimator;
   AudioSoundHandle<GameAudioChannel::Effects> m_machineGun;
-  AnimationId m_idle_front;
-  AnimationId m_idle_right;
-  AnimationId m_idle_up;
-
-  AnimationId m_walk_front;
-  AnimationId m_walk_right;
-  AnimationId m_walk_up;
   FontHandle m_uiFont;
   Direction orientation;
   bool flip = false;
@@ -68,48 +70,61 @@ public:
 
     Render::SetClearColor(0x141722FF);
 
-    m_idle_front = m_spriteAnimator.addAnimation({
-      .frames = {
-        {.index = 0, .durationMs = 180},
-        {.index = 1, .durationMs = 180},
-      },
-    });
+    m_spriteAnimator.addAnimation(
+      DiablitoAnimation::IdleFront, {
+                                      .frames = {
+                                        {.index = 0, .durationMs = 180},
+                                        {.index = 1, .durationMs = 180},
+                                      },
+                                    }
+    );
 
-    m_idle_right = m_spriteAnimator.addAnimation({
-      .frames = {
-        {.index = 4, .durationMs = 180},
-        {.index = 5, .durationMs = 180},
-      },
-    });
+    m_spriteAnimator.addAnimation(
+      DiablitoAnimation::IdleRight, {
+                                      .frames = {
+                                        {.index = 4, .durationMs = 180},
+                                        {.index = 5, .durationMs = 180},
+                                      },
+                                    }
+    );
 
-    m_idle_up = m_spriteAnimator.addAnimation({
-      .frames = {
-        {.index = 8, .durationMs = 180},
-        {.index = 9, .durationMs = 180},
-      },
-    });
+    m_spriteAnimator.addAnimation(
+      DiablitoAnimation::IdleUp, {
+                                   .frames = {
+                                     {.index = 8, .durationMs = 180},
+                                     {.index = 9, .durationMs = 180},
+                                   },
+                                 }
+    );
 
-    m_walk_front = m_spriteAnimator.addAnimation({
-      .frames = {
-        {.index = 2, .durationMs = 100},
-        {.index = 3, .durationMs = 100},
-      },
-    });
+    m_spriteAnimator.addAnimation(
+      DiablitoAnimation::WalkFront, {
+                                      .frames = {
+                                        {.index = 2, .durationMs = 100},
+                                        {.index = 3, .durationMs = 100},
+                                      },
+                                    }
+    );
 
-    m_walk_right = m_spriteAnimator.addAnimation({
-      .frames = {
-        {.index = 6, .durationMs = 100},
-        {.index = 7, .durationMs = 100},
-      },
-    });
+    m_spriteAnimator.addAnimation(
+      DiablitoAnimation::WalkRight, {
+                                      .frames = {
+                                        {.index = 6, .durationMs = 100},
+                                        {.index = 7, .durationMs = 100},
+                                      },
+                                    }
+    );
 
-    m_walk_up = m_spriteAnimator.addAnimation({
-      .frames = {
-        {.index = 10, .durationMs = 100},
-        {.index = 11, .durationMs = 100},
-      },
-    });
-    m_spriteAnimator.play(m_idle_front);
+    m_spriteAnimator.addAnimation(
+      DiablitoAnimation::WalkUp, {
+                                   .frames = {
+                                     {.index = 10, .durationMs = 100},
+                                     {.index = 11, .durationMs = 100},
+                                   },
+                                 }
+    );
+
+    m_spriteAnimator.play(DiablitoAnimation::IdleFront);
 
     // Load system font + color emoji fallback if available
     const std::filesystem::path winUiFont = "C:/Windows/Fonts/segoeui.ttf";
@@ -124,54 +139,54 @@ public:
 
 private:
   void onUpdate(float deltaTime) override {
-    AnimationId current = m_idle_front;
+    auto current = DiablitoAnimation::IdleFront;
     Vec2 movement{0.0f, 0.0f};
     if (window.isKeyPressed(Key::Left)) {
       movement.x -= 1.0f;
-      current = m_walk_right;
+      current = DiablitoAnimation::WalkRight;
       flip = true;
       orientation = Direction::LEFT;
     }
     if (window.isKeyPressed(Key::Right)) {
       movement.x += 1.0f;
-      current = m_walk_right;
+      current = DiablitoAnimation::WalkRight;
       flip = false;
       orientation = Direction::RIGHT;
     }
     if (window.isKeyPressed(Key::Up)) {
       movement.y -= 1.0f;
-      current = m_walk_up;
+      current = DiablitoAnimation::WalkUp;
       orientation = Direction::UP;
     }
     if (window.isKeyPressed(Key::Down)) {
       movement.y += 1.0f;
-      current = m_walk_front;
+      current = DiablitoAnimation::WalkFront;
       orientation = Direction::DOWN;
     }
 
     if (movement.x == 0 && movement.y == 0) {
       switch (orientation) {
       case Direction::DOWN:
-        current = m_idle_front;
+        current = DiablitoAnimation::IdleFront;
         break;
       case Direction::UP:
-        current = m_idle_up;
+        current = DiablitoAnimation::IdleUp;
         break;
       case Direction::LEFT:
-        current = m_idle_right;
+        current = DiablitoAnimation::IdleRight;
         break;
       case Direction::RIGHT:
-        current = m_idle_right;
+        current = DiablitoAnimation::IdleRight;
         break;
       }
     }
 
     m_spriteAnimator.play(current);
 
-    constexpr int gamepadId = GLFW_JOYSTICK_1;
-    if (window.isGamepadConnected(gamepadId)) {
-      float stickX = window.getGamepadAxis(gamepadId, GamepadAxis::LeftX);
-      float stickY = window.getGamepadAxis(gamepadId, GamepadAxis::LeftY);
+    constexpr GamepadId gamepad = GamepadId::One;
+    if (window.isGamepadConnected(gamepad)) {
+      float stickX = window.getGamepadAxis(gamepad, GamepadAxis::LeftX);
+      float stickY = window.getGamepadAxis(gamepad, GamepadAxis::LeftY);
       if (std::abs(stickX) < 0.15f) {
         stickX = 0.0f;
       }
@@ -312,13 +327,14 @@ private:
     case EventType::GamepadConnected:
       m_lastEvent = std::format(
         "Gamepad {} connected",
-        static_cast<GamepadConnectedEvent &>(event).getJoystickId()
+        // Se muestra numerado desde 1, como los nombres del enum.
+        toInt(static_cast<GamepadConnectedEvent &>(event).getGamepad()) + 1
       );
       break;
     case EventType::GamepadDisconnected:
       m_lastEvent = std::format(
         "Gamepad {} disconnected",
-        static_cast<GamepadDisconnectedEvent &>(event).getJoystickId()
+        toInt(static_cast<GamepadDisconnectedEvent &>(event).getGamepad()) + 1
       );
       break;
     case EventType::GamepadButtonPressed:

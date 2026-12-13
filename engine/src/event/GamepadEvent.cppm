@@ -6,72 +6,71 @@ export import cass.engine.input.gamepad;
 export namespace cass::engine {
 class GamepadConnectedEvent final : public Event {
 public:
-  explicit GamepadConnectedEvent(int joystickId) : m_joystickId(joystickId) {}
+  explicit GamepadConnectedEvent(GamepadId gamepad) : m_gamepad(gamepad) {}
   EventType getType() const noexcept override {
     return EventType::GamepadConnected;
   }
-  int getJoystickId() const noexcept { return m_joystickId; }
+  GamepadId getGamepad() const noexcept { return m_gamepad; }
 
 private:
-  int m_joystickId;
+  GamepadId m_gamepad;
 };
 
 class GamepadDisconnectedEvent final : public Event {
 public:
-  explicit GamepadDisconnectedEvent(int joystickId)
-      : m_joystickId(joystickId) {}
+  explicit GamepadDisconnectedEvent(GamepadId gamepad) : m_gamepad(gamepad) {}
   EventType getType() const noexcept override {
     return EventType::GamepadDisconnected;
   }
-  int getJoystickId() const noexcept { return m_joystickId; }
+  GamepadId getGamepad() const noexcept { return m_gamepad; }
 
 private:
-  int m_joystickId;
+  GamepadId m_gamepad;
 };
 
 class GamepadButtonPressedEvent final : public Event {
 public:
-  GamepadButtonPressedEvent(int joystickId, GamepadButton button)
-      : m_joystickId(joystickId), m_button(button) {}
+  GamepadButtonPressedEvent(GamepadId gamepad, GamepadButton button)
+      : m_gamepad(gamepad), m_button(button) {}
   EventType getType() const noexcept override {
     return EventType::GamepadButtonPressed;
   }
-  int getJoystickId() const noexcept { return m_joystickId; }
+  GamepadId getGamepad() const noexcept { return m_gamepad; }
   GamepadButton getButton() const noexcept { return m_button; }
 
 private:
-  int m_joystickId;
+  GamepadId m_gamepad;
   GamepadButton m_button;
 };
 
 class GamepadButtonReleasedEvent final : public Event {
 public:
-  GamepadButtonReleasedEvent(int joystickId, GamepadButton button)
-      : m_joystickId(joystickId), m_button(button) {}
+  GamepadButtonReleasedEvent(GamepadId gamepad, GamepadButton button)
+      : m_gamepad(gamepad), m_button(button) {}
   EventType getType() const noexcept override {
     return EventType::GamepadButtonReleased;
   }
-  int getJoystickId() const noexcept { return m_joystickId; }
+  GamepadId getGamepad() const noexcept { return m_gamepad; }
   GamepadButton getButton() const noexcept { return m_button; }
 
 private:
-  int m_joystickId;
+  GamepadId m_gamepad;
   GamepadButton m_button;
 };
 
 class GamepadAxisMovedEvent final : public Event {
 public:
-  GamepadAxisMovedEvent(int joystickId, GamepadAxis axis, float value)
-      : m_joystickId(joystickId), m_axis(axis), m_value(value) {}
+  GamepadAxisMovedEvent(GamepadId gamepad, GamepadAxis axis, float value)
+      : m_gamepad(gamepad), m_axis(axis), m_value(value) {}
   EventType getType() const noexcept override {
     return EventType::GamepadAxisMoved;
   }
-  int getJoystickId() const noexcept { return m_joystickId; }
+  GamepadId getGamepad() const noexcept { return m_gamepad; }
   GamepadAxis getAxis() const noexcept { return m_axis; }
   float getValue() const noexcept { return m_value; }
 
 private:
-  int m_joystickId;
+  GamepadId m_gamepad;
   GamepadAxis m_axis;
   float m_value;
 };

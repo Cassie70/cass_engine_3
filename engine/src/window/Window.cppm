@@ -32,7 +32,7 @@ private:
     std::array<float, GLFW_GAMEPAD_AXIS_LAST + 1> axes{};
     std::array<float, GLFW_GAMEPAD_AXIS_LAST + 1> reportedAxes{};
   };
-  std::array<GamepadState, GLFW_JOYSTICK_LAST + 1> m_gamepads{};
+  std::array<GamepadState, gamepadCount> m_gamepads{};
 
   static void
   framebufferResizeCallback(GLFWwindow *glfwWin, int width, int height);
@@ -61,9 +61,11 @@ public:
   bool isKeyPressed(Key key) const;
   bool isMouseButtonPressed(Mouse button) const;
   void getCursorPosition(double &x, double &y) const;
-  bool isGamepadConnected(int joystickId) const;
-  bool isGamepadButtonPressed(int joystickId, GamepadButton button) const;
-  float getGamepadAxis(int joystickId, GamepadAxis axis) const;
+  bool isGamepadConnected(GamepadId gamepad = firstGamepad) const;
+  bool isGamepadButtonPressed(
+    GamepadId gamepad, GamepadButton button
+  ) const;
+  float getGamepadAxis(GamepadId gamepad, GamepadAxis axis) const;
   const std::string &getTitle() const;
 
   void setWidth(int width);

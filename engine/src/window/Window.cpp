@@ -158,10 +158,11 @@ void Window::setEventCallback(std::function<void(Event &)> callback) {
 void Window::pollGamepads() {
   constexpr float axisEventThreshold = 0.01f;
 
-  for (int joystickId = GLFW_JOYSTICK_1; joystickId <= GLFW_JOYSTICK_LAST;
-       ++joystickId) {
-    auto &previous = m_gamepads[static_cast<std::size_t>(joystickId)];
-    const bool connected = glfwJoystickIsGamepad(joystickId) == GLFW_TRUE;
+  for (std::size_t index = 0; index < gamepadCount; ++index) {
+    const GamepadId gamepad = gamepadIdFromIndex(index);
+    auto &previous = m_gamepads[index];
+    const bool connected =
+      glfwJoystickIsGamepad(toInt(gamepad)) == GLFW_TRUE;
 
     if (connected != previous.connected) {
       previous.connected = connected;
@@ -170,10 +171,10 @@ void Window::pollGamepads() {
       previous.reportedAxes.fill(0.0f);
 
       if (connected) {
-        GamepadConnectedEvent event(joystickId);
+        GamepadConnectedEvent event(gamepad);
         dispatchEvent(event);
       } else {
-        GamepadDisconnectedEvent event(joystickId);
+        GamepadDisconnectedEvent event(gamepad);
         dispatchEvent(event);
       }
     }
@@ -183,7 +184,7 @@ void Window::pollGamepads() {
     }
 
     GLFWgamepadstate state{};
-    if (glfwGetGamepadState(joystickId, &state) != GLFW_TRUE) {
+    if (glfwGetGamepadState(toInt(gamepad), &state) != GLFW_TRUE) {
       continue;
     }
 
@@ -193,12 +194,12 @@ void Window::pollGamepads() {
       if (buttonState != previous.buttons[button]) {
         if (buttonState == GLFW_PRESS) {
           GamepadButtonPressedEvent event(
-            joystickId, static_cast<GamepadButton>(button)
+            gamepad, static_cast<GamepadButton>(button)
           );
           dispatchEvent(event);
         } else {
           GamepadButtonReleasedEvent event(
-            joystickId, static_cast<GamepadButton>(button)
+            gamepad, static_cast<GamepadButton>(button)
           );
           dispatchEvent(event);
         }
@@ -212,7 +213,7 @@ void Window::pollGamepads() {
       previous.axes[axis] = value;
       if (std::abs(value - previous.reportedAxes[axis]) >= axisEventThreshold) {
         GamepadAxisMovedEvent event(
-          joystickId, static_cast<GamepadAxis>(axis), value
+          gamepad, static_cast<GamepadAxis>(axis), value
         );
         dispatchEvent(event);
         previous.reportedAxes[axis] = value;
@@ -257,36 +258,37 @@ void Window::getCursorPosition(double &x, double &y) const {
   glfwGetCursorPos(window, &x, &y);
 }
 
-bool Window::isGamepadConnected(int joystickId) const {
-  if (joystickId < GLFW_JOYSTICK_1 || joystickId > GLFW_JOYSTICK_LAST) {
+bool Window::isGamepadConnected(GamepadId gamepad) const {
+  const int index = toInt(gamepad);
+  if (index < 0 || index >= static_cast<int>(gamepadCount)) {
     return false;
   }
-  return m_gamepads[static_cast<std::size_t>(joystickId)].connected;
+  return m_gamepads[static_cast<std::size_t>(index)].connected;
 }
 
 bool Window::isGamepadButtonPressed(
-  int joystickId, GamepadButton button
+  GamepadId gamepad, GamepadButton button
 ) const {
   const int buttonIndex = static_cast<int>(button);
   if (
-    !isGamepadConnected(joystickId) || buttonIndex < GLFW_GAMEPAD_BUTTON_A ||
+    !isGamepadConnected(gamepad) || buttonIndex < GLFW_GAMEPAD_BUTTON_A ||
     buttonIndex > GLFW_GAMEPAD_BUTTON_LAST
   ) {
     return false;
   }
-  return m_gamepads[static_cast<std::size_t>(joystickId)]
+  return m_gamepads[static_cast<std::size_t>(toInt(gamepad))]
            .buttons[static_cast<std::size_t>(buttonIndex)] == GLFW_PRESS;
 }
 
-float Window::getGamepadAxis(int joystickId, GamepadAxis axis) const {
+float Window::getGamepadAxis(GamepadId gamepad, GamepadAxis axis) const {
   const int axisIndex = static_cast<int>(axis);
   if (
-    !isGamepadConnected(joystickId) || axisIndex < GLFW_GAMEPAD_AXIS_LEFT_X ||
+    !isGamepadConnected(gamepad) || axisIndex < GLFW_GAMEPAD_AXIS_LEFT_X ||
     axisIndex > GLFW_GAMEPAD_AXIS_LAST
   ) {
     return 0.0f;
   }
-  return m_gamepads[static_cast<std::size_t>(joystickId)]
+  return m_gamepads[static_cast<std::size_t>(toInt(gamepad))]
     .axes[static_cast<std::size_t>(axisIndex)];
 }
 
