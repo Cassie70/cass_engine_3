@@ -1,14 +1,21 @@
-#include "Texture.hpp"
-#include "GpuBuffer.hpp"
-#include "TextureRegistry.hpp"
-#include "VulkanContext.hpp"
-
+module;
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
-
+#include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 #include <vector>
+
+module cass.engine.graphics.vulkan.texture;
+
+import cass.engine.graphics.vulkan.gpu_buffer;
+import cass.engine.graphics.vulkan.texture_registry;
+import cass.engine.graphics.vulkan.vulkan_context;
 
 namespace cass::engine {
 

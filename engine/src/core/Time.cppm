@@ -1,6 +1,6 @@
-#pragma once
+export module cass.engine.core.time;
 
-namespace cass::engine {
+export namespace cass::engine {
 
 class Time {
 public:

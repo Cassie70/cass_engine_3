@@ -1,8 +1,11 @@
-#include "Application.hpp"
-#include "Time.hpp"
-#include "audio/AudioManager.hpp"
-#include "graphics/Render.hpp"
+module;
 #include <stdexcept>
+
+module cass.engine.core.application;
+
+import cass.engine.audio.audio_manager;
+import cass.engine.core.time;
+import cass.engine.graphics.render;
 
 namespace cass::engine {
 

@@ -1,22 +1,23 @@
-#pragma once
-
+module;
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
 #endif
 #define GLFW_INCLUDE_VULKAN
-#include "GLFW/glfw3.h"
-#include "WindowProperties.hpp"
-#include "event/Event.hpp"
-#include "input/Gamepad.hpp"
-#include "input/Key.hpp"
-#include "input/Mouse.hpp"
+#include <GLFW/glfw3.h>
 #include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
 
+export module cass.engine.window.window;
 
-namespace cass::engine {
+export import cass.engine.event.event;
+export import cass.engine.input.gamepad;
+export import cass.engine.input.key;
+export import cass.engine.input.mouse;
+export import cass.engine.window.window_properties;
+
+export namespace cass::engine {
 class Window {
 private:
   WindowProperties m_properties;

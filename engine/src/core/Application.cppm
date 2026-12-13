@@ -1,13 +1,13 @@
-#pragma once
+export module cass.engine.core.application;
 
-#include "event/Event.hpp"
-#include "graphics/Renderer2D.hpp"
-#include "graphics/vulkan/Swapchain.hpp"
-#include "graphics/vulkan/VulkanContext.hpp"
-#include "window/Window.hpp"
-#include "window/WindowProperties.hpp"
+export import cass.engine.event.event;
+export import cass.engine.graphics.renderer2d;
+export import cass.engine.graphics.vulkan.swapchain;
+export import cass.engine.graphics.vulkan.vulkan_context;
+export import cass.engine.window.window;
+export import cass.engine.window.window_properties;
 
-namespace cass::engine {
+export namespace cass::engine {
 
 class Application {
 protected:

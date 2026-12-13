@@ -1,11 +1,16 @@
-#pragma once
-
-#include "AudioTypes.hpp"
+module;
+#include <cstdint>
+#include <filesystem>
 #include <type_traits>
 #include <typeindex>
 #include <typeinfo>
 
-namespace cass::engine {
+export module cass.engine.audio.audio_manager;
+
+export import cass.engine.audio.audio_types;
+export import cass.engine.graphics.types;
+
+export namespace cass::engine {
 
 class AudioManager {
 public:
@@ -35,7 +40,7 @@ public:
     const auto enumValue = static_cast<std::uint64_t>(
       static_cast<std::underlying_type_t<ChannelEnum>>(Channel)
     );
-    return AudioSoundHandle<Channel>(
+    return AudioSoundHandle<Channel>::fromId(
       LoadSoundImpl(
         path, std::type_index(typeid(ChannelEnum)), enumValue, options
       )
@@ -45,55 +50,55 @@ public:
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void UnloadSound(AudioSoundHandle<Channel> sound) {
-    UnloadSoundImpl(sound.m_id);
+    UnloadSoundImpl(sound.id());
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void Play(AudioSoundHandle<Channel> sound) {
-    PlayImpl(sound.m_id);
+    PlayImpl(sound.id());
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void Stop(AudioSoundHandle<Channel> sound) {
-    StopImpl(sound.m_id);
+    StopImpl(sound.id());
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void Rewind(AudioSoundHandle<Channel> sound) {
-    RewindImpl(sound.m_id);
+    RewindImpl(sound.id());
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static bool IsPlaying(AudioSoundHandle<Channel> sound) {
-    return IsPlayingImpl(sound.m_id);
+    return IsPlayingImpl(sound.id());
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static bool IsSpatialized(AudioSoundHandle<Channel> sound) {
-    return IsSpatializedImpl(sound.m_id);
+    return IsSpatializedImpl(sound.id());
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void SetSoundVolume(AudioSoundHandle<Channel> sound, float volume) {
-    SetSoundVolumeImpl(sound.m_id, volume);
+    SetSoundVolumeImpl(sound.id(), volume);
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void SetSoundPitch(AudioSoundHandle<Channel> sound, float pitch) {
-    SetSoundPitchImpl(sound.m_id, pitch);
+    SetSoundPitchImpl(sound.id(), pitch);
   }
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void SetSoundLooping(AudioSoundHandle<Channel> sound, bool looping) {
-    SetSoundLoopingImpl(sound.m_id, looping);
+    SetSoundLoopingImpl(sound.id(), looping);
   }
 
   template <auto Channel>
@@ -101,7 +106,7 @@ public:
   static void SetSoundPosition(
     AudioSoundHandle<Channel> sound, const Vec3 &position
   ) {
-    SetSoundPositionImpl(sound.m_id, position);
+    SetSoundPositionImpl(sound.id(), position);
   }
 
   static void SetMasterVolume(float volume);

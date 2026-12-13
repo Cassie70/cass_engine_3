@@ -1,8 +1,9 @@
-#pragma once
-#include "../input/Key.hpp"
-#include "Event.hpp"
+export module cass.engine.event.key_event;
 
-namespace cass::engine {
+export import cass.engine.event.event;
+export import cass.engine.input.key;
+
+export namespace cass::engine {
 
 class KeyPressedEvent final : public Event {
 public:

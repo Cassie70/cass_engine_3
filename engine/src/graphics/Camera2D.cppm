@@ -1,8 +1,11 @@
-#pragma once
+module;
+#include <cmath>
 
-#include "Types.hpp"
+export module cass.engine.graphics.camera2d;
 
-namespace cass::engine {
+export import cass.engine.graphics.types;
+
+export namespace cass::engine {
 
 /// 2D orthographic camera with a centered viewport anchor (Y down).
 struct Camera2D {

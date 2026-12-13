@@ -1,9 +1,15 @@
-#include "AudioSound.hpp"
-
+module;
+#include <miniaudio/miniaudio.h>
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
 #include <format>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
+#include <utility>
+
+module cass.engine.audio.detail.audio_sound;
 
 namespace cass::engine::detail {
 namespace {

@@ -1,10 +1,23 @@
-#include "Swapchain.hpp"
-#include "VulkanContext.hpp"
-#include "window/Window.hpp"
+module;
+#ifndef GLFW_INCLUDE_NONE
+#define GLFW_INCLUDE_NONE
+#endif
+#define GLFW_INCLUDE_VULKAN
+#include <GLFW/glfw3.h>
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
 #include <algorithm>
 #include <cassert>
+#include <cstdint>
 #include <limits>
 #include <ranges>
+#include <utility>
+#include <vector>
+
+module cass.engine.graphics.vulkan.swapchain;
+
+import cass.engine.graphics.vulkan.vulkan_context;
+import cass.engine.window.window;
 
 namespace cass::engine {
 

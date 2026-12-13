@@ -1,8 +1,9 @@
-#pragma once
+module;
+#include <miniaudio/miniaudio.h>
 
-#include "miniaudio/miniaudio.h"
+export module cass.engine.audio.detail.audio_channel;
 
-namespace cass::engine::detail {
+export namespace cass::engine::detail {
 
 class AudioChannel {
 public:

@@ -1,6 +1,13 @@
-#include "TextureRegistry.hpp"
-#include "VulkanContext.hpp"
+module;
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
+#include <cstdint>
 #include <stdexcept>
+#include <vector>
+
+module cass.engine.graphics.vulkan.texture_registry;
+
+import cass.engine.graphics.vulkan.vulkan_context;
 
 namespace cass::engine {
 

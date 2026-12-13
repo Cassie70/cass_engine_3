@@ -1,7 +1,7 @@
-#pragma once
-
-#include "graphics/Types.hpp"
-#include "graphics/vulkan/Texture.hpp"
+module;
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include FT_OUTLINE_H
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -9,12 +9,13 @@
 #include <unordered_map>
 #include <vector>
 
-struct FT_FaceRec_;
-using FT_Face = FT_FaceRec_ *;
+export module cass.engine.graphics.text.font;
 
-namespace cass::engine {
+export import cass.engine.graphics.renderer2d;
+export import cass.engine.graphics.types;
+export import cass.engine.graphics.vulkan.texture;
 
-class Renderer2D;
+export namespace cass::engine {
 
 enum class TextAlign { Left, Center, Right };
 

@@ -1,8 +1,9 @@
-#pragma once
-
+module;
 #include <string>
 
-namespace cass::engine {
+export module cass.engine.window.window_properties;
+
+export namespace cass::engine {
 struct WindowProperties {
   int width = 1280;
   int height = 720;

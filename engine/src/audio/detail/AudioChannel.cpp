@@ -1,8 +1,11 @@
-#include "AudioChannel.hpp"
-
+module;
+#include <miniaudio/miniaudio.h>
 #include <cmath>
 #include <format>
 #include <stdexcept>
+#include <utility>
+
+module cass.engine.audio.detail.audio_channel;
 
 namespace cass::engine::detail {
 

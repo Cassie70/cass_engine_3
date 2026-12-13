@@ -1,8 +1,11 @@
-#pragma once
-#include "EventType.hpp"
+module;
 #include <cstdint>
 
-namespace cass::engine {
+export module cass.engine.event.event;
+
+export import cass.engine.event.event_type;
+
+export namespace cass::engine {
 
 class Event {
 public:

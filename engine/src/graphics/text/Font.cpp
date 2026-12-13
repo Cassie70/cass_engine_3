@@ -1,18 +1,25 @@
-#include "Font.hpp"
-#include "MsdfGenerator.hpp"
-#include "graphics/Renderer2D.hpp"
-
-#include <cass/json/include/cass/json.hpp>
+module;
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_OUTLINE_H
-
+#include <cass/json/include/cass/json.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+module cass.engine.graphics.text.font;
+
+import cass.engine.graphics.renderer2d;
+import cass.engine.graphics.text.msdf_generator;
 
 namespace cass::engine {
 

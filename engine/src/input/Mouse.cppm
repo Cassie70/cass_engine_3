@@ -1,10 +1,12 @@
-#pragma once
+module;
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
 #endif
 #include <GLFW/glfw3.h>
 
-namespace cass::engine {
+export module cass.engine.input.mouse;
+
+export namespace cass::engine {
 enum class Mouse {
   Left = GLFW_MOUSE_BUTTON_LEFT,
   Right = GLFW_MOUSE_BUTTON_RIGHT,

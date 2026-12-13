@@ -1,13 +1,15 @@
-#pragma once
-
+module;
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include FT_OUTLINE_H
 #include <cass/linear/cass_linear.hpp>
 #include <cstdint>
 #include <vector>
 
-struct FT_FaceRec_;
-using FT_Face = FT_FaceRec_ *;
+export module cass.engine.graphics.text.msdf_generator;
 
-namespace cass::engine {
+
+export namespace cass::engine {
 
 class MsdfGenerator {
 public:

@@ -1,13 +1,24 @@
-#include "Renderer2D.hpp"
-#include "vulkan/Swapchain.hpp"
-#include "vulkan/TextureRegistry.hpp"
-#include "vulkan/VulkanContext.hpp"
-#include "window/Window.hpp"
+module;
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
+#include <memory>
 #include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+module cass.engine.graphics.renderer2d;
+
+import cass.engine.graphics.vulkan.swapchain;
+import cass.engine.graphics.vulkan.texture_registry;
+import cass.engine.graphics.vulkan.vulkan_context;
+import cass.engine.window.window;
 
 namespace cass::engine {
 

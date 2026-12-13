@@ -1,8 +1,9 @@
-#pragma once
-#include "../input/Mouse.hpp"
-#include "Event.hpp"
+export module cass.engine.event.mouse_event;
 
-namespace cass::engine {
+export import cass.engine.event.event;
+export import cass.engine.input.mouse;
+
+export namespace cass::engine {
 
 class MouseButtonPressedEvent final : public Event {
 public:

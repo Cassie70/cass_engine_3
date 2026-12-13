@@ -1,13 +1,16 @@
-#pragma once
-
-#include "Render.hpp"
+module;
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
 #include <vector>
 
-namespace cass::engine {
+export module cass.engine.graphics.sprite_animation;
+
+export import cass.engine.graphics.render;
+export import cass.engine.graphics.vulkan.texture;
+
+export namespace cass::engine {
 
 class SpriteAnimator;
 

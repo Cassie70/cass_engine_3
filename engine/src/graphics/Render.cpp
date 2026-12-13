@@ -1,6 +1,11 @@
-#include "Render.hpp"
+module;
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
 #include <stdexcept>
+
+#include <string_view>
+module cass.engine.graphics.render;
 
 namespace cass::engine {
 

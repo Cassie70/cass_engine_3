@@ -1,12 +1,15 @@
-#include "MsdfGenerator.hpp"
-
+module;
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_OUTLINE_H
-
+#include <cass/linear/cass_linear.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <vector>
+
+module cass.engine.graphics.text.msdf_generator;
 
 namespace cass::engine {
 

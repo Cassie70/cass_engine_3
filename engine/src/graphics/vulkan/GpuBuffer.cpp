@@ -1,8 +1,14 @@
-#include "GpuBuffer.hpp"
-#include "VulkanContext.hpp"
+module;
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
+#include <cstddef>
 #include <cstring>
 #include <stdexcept>
 #include <utility>
+
+module cass.engine.graphics.vulkan.gpu_buffer;
+
+import cass.engine.graphics.vulkan.vulkan_context;
 
 namespace cass::engine {
 

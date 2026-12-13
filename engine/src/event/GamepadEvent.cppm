@@ -1,8 +1,9 @@
-#pragma once
-#include "../input/Gamepad.hpp"
-#include "Event.hpp"
+export module cass.engine.event.gamepad_event;
 
-namespace cass::engine {
+export import cass.engine.event.event;
+export import cass.engine.input.gamepad;
+
+export namespace cass::engine {
 class GamepadConnectedEvent final : public Event {
 public:
   explicit GamepadConnectedEvent(int joystickId) : m_joystickId(joystickId) {}

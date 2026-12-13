@@ -1,9 +1,10 @@
-#pragma once
-
+module;
 #include <cass/linear/cass_linear.hpp>
 #include <cstdint>
 
-namespace cass::engine {
+export module cass.engine.graphics.types;
+
+export namespace cass::engine {
 
 using Vec2 = cass::linear::Vector2<float>;
 using Vec3 = cass::linear::Vector3<float>;

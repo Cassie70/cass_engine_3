@@ -1,12 +1,13 @@
-#pragma once
-
+module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include <cstddef>
 #include <vulkan/vulkan_raii.hpp>
+#include <cstddef>
 
-namespace cass::engine {
+export module cass.engine.graphics.vulkan.gpu_buffer;
 
-class VulkanContext;
+export import cass.engine.graphics.vulkan.vulkan_context;
+
+export namespace cass::engine {
 
 class GpuBuffer {
 public:

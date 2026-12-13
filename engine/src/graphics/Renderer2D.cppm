@@ -1,22 +1,23 @@
-#pragma once
-
-#include "Camera2D.hpp"
-#include "Types.hpp"
-#include "vulkan/GpuBuffer.hpp"
-#include "vulkan/Texture.hpp"
+module;
+#define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <vector>
 
-namespace cass::engine {
+export module cass.engine.graphics.renderer2d;
 
-class VulkanContext;
-class Swapchain;
-class Window;
-class TextureRegistry;
-class Font;
-using FontHandle = std::shared_ptr<Font>;
+export import cass.engine.graphics.camera2d;
+export import cass.engine.graphics.types;
+export import cass.engine.graphics.vulkan.gpu_buffer;
+export import cass.engine.graphics.vulkan.swapchain;
+export import cass.engine.graphics.vulkan.texture;
+export import cass.engine.graphics.vulkan.texture_registry;
+export import cass.engine.graphics.vulkan.vulkan_context;
+export import cass.engine.window.window;
+
+export namespace cass::engine {
 
 enum class RenderMode : uint32_t {
   Sprite = 0,

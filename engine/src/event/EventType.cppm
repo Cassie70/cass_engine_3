@@ -1,5 +1,6 @@
-#pragma once
-namespace cass::engine {
+export module cass.engine.event.event_type;
+
+export namespace cass::engine {
 
 enum class EventType {
   KeyPressed,

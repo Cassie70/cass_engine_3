@@ -1,10 +1,17 @@
-#include "SpriteAnimation.hpp"
+module;
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
+#include <optional>
 #include <stdexcept>
+#include <unordered_map>
 #include <utility>
+#include <vector>
+
+module cass.engine.graphics.sprite_animation;
 
 namespace cass::engine {
 

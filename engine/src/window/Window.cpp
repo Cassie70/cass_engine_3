@@ -1,10 +1,22 @@
-#include "Window.hpp"
-#include "../event/GamepadEvent.hpp"
-#include "../event/KeyEvent.hpp"
-#include "../event/MouseEvent.hpp"
+module;
+#ifndef GLFW_INCLUDE_NONE
+#define GLFW_INCLUDE_NONE
+#endif
+#include <GLFW/glfw3.h>
 #include <cmath>
 #include <iostream>
 #include <utility>
+#include <vector>
+
+#include <array>
+#include <cstdint>
+#include <functional>
+#include <string>
+module cass.engine.window.window;
+
+import cass.engine.event.gamepad_event;
+import cass.engine.event.key_event;
+import cass.engine.event.mouse_event;
 
 namespace cass::engine {
 

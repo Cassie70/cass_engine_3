@@ -1,15 +1,19 @@
-#include <Application.hpp>
-#include <audio/AudioManager.hpp>
+#include <GLFW/glfw3.h>
+
 #include <cmath>
 #include <cstdint>
-#include <event/GamepadEvent.hpp>
-#include <event/KeyEvent.hpp>
 #include <exception>
 #include <filesystem>
 #include <format>
-#include <graphics/Render.hpp>
-#include <graphics/SpriteAnimation.hpp>
 #include <iostream>
+#include <string>
+
+import cass.engine.audio.audio_manager;
+import cass.engine.core.application;
+import cass.engine.event.gamepad_event;
+import cass.engine.event.key_event;
+import cass.engine.graphics.render;
+import cass.engine.graphics.sprite_animation;
 
 enum class Direction { UP, DOWN, LEFT, RIGHT };
 enum class GameAudioChannel { Effects, Music };

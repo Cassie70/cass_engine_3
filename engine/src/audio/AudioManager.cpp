@@ -1,15 +1,24 @@
-#include "AudioManager.hpp"
-
-#include "detail/AudioChannel.hpp"
-#include "detail/AudioSound.hpp"
-
+module;
+#include <miniaudio/miniaudio.h>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
 #include <format>
 #include <functional>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <type_traits>
+#include <typeindex>
+#include <typeinfo>
 #include <unordered_map>
+#include <utility>
+
+module cass.engine.audio.audio_manager;
+
+import cass.engine.audio.detail.audio_channel;
+import cass.engine.audio.detail.audio_sound;
 
 namespace cass::engine {
 namespace {

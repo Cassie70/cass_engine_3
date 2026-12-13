@@ -1,14 +1,17 @@
-#pragma once
-
-#include "Camera2D.hpp"
-#include "Renderer2D.hpp"
-#include "Types.hpp"
-#include "text/Font.hpp"
-#include "vulkan/Texture.hpp"
+module;
 #include <cstdint>
 #include <filesystem>
+#include <string_view>
 
-namespace cass::engine {
+export module cass.engine.graphics.render;
+
+export import cass.engine.graphics.camera2d;
+export import cass.engine.graphics.renderer2d;
+export import cass.engine.graphics.types;
+export import cass.engine.graphics.text.font;
+export import cass.engine.graphics.vulkan.texture;
+
+export namespace cass::engine {
 
 // Packed color format: 0xRRGGBBAA.
 struct SpriteProperties {

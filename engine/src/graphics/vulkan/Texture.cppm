@@ -1,16 +1,17 @@
-#pragma once
-
+module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include "graphics/Types.hpp"
+#include <vulkan/vulkan_raii.hpp>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <vulkan/vulkan_raii.hpp>
 
-namespace cass::engine {
+export module cass.engine.graphics.vulkan.texture;
 
-class VulkanContext;
-class TextureRegistry;
+export import cass.engine.graphics.types;
+export import cass.engine.graphics.vulkan.texture_registry;
+export import cass.engine.graphics.vulkan.vulkan_context;
+
+export namespace cass::engine {
 
 enum class TextureFilter { Linear, Nearest };
 enum class TextureWrap { ClampToEdge, Repeat };

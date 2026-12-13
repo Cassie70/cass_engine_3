@@ -1,10 +1,13 @@
-#pragma once
-
-#include "audio/AudioTypes.hpp"
-#include "miniaudio/miniaudio.h"
+module;
 #include <filesystem>
+#include <miniaudio/miniaudio.h>
 
-namespace cass::engine::detail {
+export module cass.engine.audio.detail.audio_sound;
+
+export import cass.engine.audio.audio_types;
+export import cass.engine.graphics.types;
+
+export namespace cass::engine::detail {
 
 class AudioSound {
 public:

@@ -1,6 +1,10 @@
-#include "Time.hpp"
+module;
+#ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
+#endif
 #include <GLFW/glfw3.h>
+
+module cass.engine.core.time;
 
 namespace cass::engine {
 

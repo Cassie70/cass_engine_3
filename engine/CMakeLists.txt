@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.28)
 
 project(engine LANGUAGES C CXX)
 
@@ -16,36 +16,76 @@ add_subdirectory(dependencies/glfw)
 add_subdirectory(dependencies/cass/json)
 add_subdirectory(dependencies/freetype)
 
-add_library(engine
-  src/audio/AudioManager.cpp
-  src/audio/detail/AudioChannel.cpp
-  src/audio/detail/AudioSound.cpp
-  src/core/Application.cpp
-  src/core/Time.cpp
-  src/window/Window.cpp
-  src/graphics/vulkan/VulkanContext.cpp
-  src/graphics/vulkan/GpuBuffer.cpp
-  src/graphics/vulkan/Swapchain.cpp
-  src/graphics/vulkan/TextureRegistry.cpp
-  src/graphics/vulkan/Texture.cpp
-  src/graphics/Renderer2D.cpp
-  src/graphics/Render.cpp
-  src/graphics/SpriteAnimation.cpp
-  src/graphics/text/MsdfGenerator.cpp
-  src/graphics/text/Font.cpp
-  dependencies/miniaudio/miniaudio.c
+# The engine is a C++20 modules library: every header is a module interface unit
+# (FILE_SET CXX_MODULES) and every translation unit is a module implementation
+# unit. Third-party and standard library headers stay in each module's global
+# module fragment, so they are never attached to a named module.
+add_library(engine)
+
+target_sources(engine
+  PUBLIC
+    FILE_SET CXX_MODULES FILES
+      src/audio/AudioTypes.cppm
+      src/audio/AudioManager.cppm
+      src/audio/detail/AudioChannel.cppm
+      src/audio/detail/AudioSound.cppm
+      src/core/Application.cppm
+      src/core/Time.cppm
+      src/event/Event.cppm
+      src/event/EventType.cppm
+      src/event/GamepadEvent.cppm
+      src/event/KeyEvent.cppm
+      src/event/MouseEvent.cppm
+      src/graphics/Camera2D.cppm
+      src/graphics/Render.cppm
+      src/graphics/Renderer2D.cppm
+      src/graphics/SpriteAnimation.cppm
+      src/graphics/Types.cppm
+      src/graphics/text/Font.cppm
+      src/graphics/text/MsdfGenerator.cppm
+      src/graphics/vulkan/GpuBuffer.cppm
+      src/graphics/vulkan/Swapchain.cppm
+      src/graphics/vulkan/Texture.cppm
+      src/graphics/vulkan/TextureRegistry.cppm
+      src/graphics/vulkan/VulkanContext.cppm
+      src/input/Gamepad.cppm
+      src/input/Key.cppm
+      src/input/Mouse.cppm
+      src/window/Window.cppm
+      src/window/WindowProperties.cppm
+  PRIVATE
+    src/audio/AudioManager.cpp
+    src/audio/detail/AudioChannel.cpp
+    src/audio/detail/AudioSound.cpp
+    src/core/Application.cpp
+    src/core/Time.cpp
+    src/graphics/Render.cpp
+    src/graphics/Renderer2D.cpp
+    src/graphics/SpriteAnimation.cpp
+    src/graphics/text/Font.cpp
+    src/graphics/text/MsdfGenerator.cpp
+    src/graphics/vulkan/GpuBuffer.cpp
+    src/graphics/vulkan/Swapchain.cpp
+    src/graphics/vulkan/Texture.cpp
+    src/graphics/vulkan/TextureRegistry.cpp
+    src/graphics/vulkan/VulkanContext.cpp
+    src/window/Window.cpp
+    dependencies/miniaudio/miniaudio.c
 )
 
 set_target_properties(engine PROPERTIES
   C_STANDARD 11
   C_STANDARD_REQUIRED ON
+  CXX_SCAN_FOR_MODULES ON
 )
+
+target_compile_features(engine PUBLIC cxx_std_23)
 
 target_compile_definitions(engine PUBLIC GLFW_INCLUDE_NONE)
 
+# Only third-party include roots are needed now; project headers are modules and
+# are reached through `import`, never through the include path.
 target_include_directories(engine PUBLIC
-  ${CMAKE_CURRENT_SOURCE_DIR}/src
-  ${CMAKE_CURRENT_SOURCE_DIR}/src/core
   ${CMAKE_CURRENT_SOURCE_DIR}/dependencies
   ${CMAKE_CURRENT_SOURCE_DIR}/dependencies/stb
 )

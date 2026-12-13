@@ -1,14 +1,15 @@
-#pragma once
-
+module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
+#include <vulkan/vulkan_raii.hpp>
 #include <cstdint>
 #include <vector>
-#include <vulkan/vulkan_raii.hpp>
 
-namespace cass::engine {
+export module cass.engine.graphics.vulkan.swapchain;
 
-class VulkanContext;
-class Window;
+export import cass.engine.graphics.vulkan.vulkan_context;
+export import cass.engine.window.window;
+
+export namespace cass::engine {
 
 class Swapchain {
 public:

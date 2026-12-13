@@ -1,11 +1,12 @@
-#pragma once
-
+module;
 #ifndef GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_NONE
 #endif
 #include <GLFW/glfw3.h>
 
-namespace cass::engine {
+export module cass.engine.input.gamepad;
+
+export namespace cass::engine {
 
 enum class GamepadButton {
   A = GLFW_GAMEPAD_BUTTON_A,
