@@ -1,10 +1,10 @@
 module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include <vulkan/vulkan_raii.hpp>
-#include <cstddef>
 #include <cstring>
 #include <stdexcept>
 #include <utility>
+#include <vulkan/vulkan_raii.hpp>
+
 
 module cass.engine.graphics.vulkan.gpu_buffer;
 

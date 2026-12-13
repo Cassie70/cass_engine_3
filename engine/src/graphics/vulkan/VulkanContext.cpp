@@ -5,17 +5,17 @@ module;
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include <vulkan/vulkan_raii.hpp>
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <functional>
 #include <iostream>
 #include <map>
-#include <ranges>
 #include <stdexcept>
 #include <utility>
 #include <vector>
+#include <vulkan/vulkan_raii.hpp>
+
 
 module cass.engine.graphics.vulkan.vulkan_context;
 
@@ -142,8 +142,7 @@ void VulkanContext::createInstance() {
   auto extensionProperties = m_context.enumerateInstanceExtensionProperties();
   for (const auto *requiredExtension : requiredExtensions) {
     bool found = std::ranges::any_of(
-      extensionProperties,
-      [requiredExtension](const auto &ext) {
+      extensionProperties, [requiredExtension](const auto &ext) {
         return std::strcmp(ext.extensionName, requiredExtension) == 0;
       }
     );
@@ -160,13 +159,13 @@ void VulkanContext::createInstance() {
     auto availableLayers = m_context.enumerateInstanceLayerProperties();
     for (const auto *requiredLayer : kValidationLayers) {
       bool found = std::ranges::any_of(
-        availableLayers,
-        [requiredLayer](const auto &layer) {
+        availableLayers, [requiredLayer](const auto &layer) {
           return std::strcmp(layer.layerName, requiredLayer) == 0;
         }
       );
       if (!found) {
-        std::cerr << "Warning: Vulkan validation layer not available, disabling.\n";
+        std::cerr
+          << "Warning: Vulkan validation layer not available, disabling.\n";
         useValidation = false;
         break;
       }
@@ -191,11 +190,10 @@ void VulkanContext::setupDebugMessenger() {
   }
 
   auto availableLayers = m_context.enumerateInstanceLayerProperties();
-  bool hasValidation = std::ranges::any_of(
-    availableLayers, [](const auto &layer) {
+  bool hasValidation =
+    std::ranges::any_of(availableLayers, [](const auto &layer) {
       return std::strcmp(layer.layerName, kValidationLayers[0]) == 0;
-    }
-  );
+    });
   if (!hasValidation) {
     return;
   }
@@ -276,7 +274,8 @@ void VulkanContext::pickPhysicalDevice() {
 
   if (candidates.empty()) {
     throw std::runtime_error(
-      "Failed to find a GPU supporting Vulkan 1.3 dynamic rendering + bindless descriptors."
+      "Failed to find a GPU supporting Vulkan 1.3 dynamic rendering + bindless "
+      "descriptors."
     );
   }
 

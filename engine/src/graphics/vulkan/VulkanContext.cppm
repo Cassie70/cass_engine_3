@@ -1,9 +1,9 @@
 module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include <vulkan/vulkan_raii.hpp>
 #include <cstdint>
 #include <functional>
-#include <vector>
+#include <vulkan/vulkan_raii.hpp>
+
 
 export module cass.engine.graphics.vulkan.vulkan_context;
 
@@ -33,9 +33,8 @@ public:
   const vk::raii::CommandPool &getCommandPool() const { return m_commandPool; }
   uint32_t getMaxBindlessTextures() const { return m_maxBindlessTextures; }
 
-  uint32_t findMemoryType(
-    uint32_t typeFilter, vk::MemoryPropertyFlags properties
-  ) const;
+  uint32_t
+  findMemoryType(uint32_t typeFilter, vk::MemoryPropertyFlags properties) const;
 
   void immediateSubmit(
     const std::function<void(vk::raii::CommandBuffer &)> &recordFn

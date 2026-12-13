@@ -1,6 +1,5 @@
 module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include <vulkan/vulkan_raii.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -9,9 +8,10 @@ module;
 #include <fstream>
 #include <memory>
 #include <stdexcept>
-#include <string>
 #include <utility>
 #include <vector>
+#include <vulkan/vulkan_raii.hpp>
+
 
 module cass.engine.graphics.renderer2d;
 

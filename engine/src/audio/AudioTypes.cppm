@@ -1,6 +1,5 @@
 module;
 #include <cstdint>
-#include <filesystem>
 #include <type_traits>
 
 export module cass.engine.audio.audio_types;
@@ -34,8 +33,8 @@ public:
   AudioSoundHandle() = default;
 
   explicit operator bool() const noexcept { return m_id != 0; }
-  friend bool operator==(const AudioSoundHandle &, const AudioSoundHandle &) =
-    default;
+  friend bool
+  operator==(const AudioSoundHandle &, const AudioSoundHandle &) = default;
 
   /// Internal: wraps a sound id owned by AudioManager. AudioManager lives in
   /// another module, so it cannot be a friend of this class; these two members

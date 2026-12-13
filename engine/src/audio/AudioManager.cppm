@@ -3,7 +3,6 @@ module;
 #include <filesystem>
 #include <type_traits>
 #include <typeindex>
-#include <typeinfo>
 
 export module cass.engine.audio.audio_manager;
 
@@ -33,18 +32,15 @@ public:
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static AudioSoundHandle<Channel> LoadSound(
-    const std::filesystem::path &path,
-    const AudioSoundOptions &options = {}
+    const std::filesystem::path &path, const AudioSoundOptions &options = {}
   ) {
     using ChannelEnum = decltype(Channel);
     const auto enumValue = static_cast<std::uint64_t>(
       static_cast<std::underlying_type_t<ChannelEnum>>(Channel)
     );
-    return AudioSoundHandle<Channel>::fromId(
-      LoadSoundImpl(
-        path, std::type_index(typeid(ChannelEnum)), enumValue, options
-      )
-    );
+    return AudioSoundHandle<Channel>::fromId(LoadSoundImpl(
+      path, std::type_index(typeid(ChannelEnum)), enumValue, options
+    ));
   }
 
   template <auto Channel>
@@ -103,9 +99,8 @@ public:
 
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
-  static void SetSoundPosition(
-    AudioSoundHandle<Channel> sound, const Vec3 &position
-  ) {
+  static void
+  SetSoundPosition(AudioSoundHandle<Channel> sound, const Vec3 &position) {
     SetSoundPositionImpl(sound.id(), position);
   }
 

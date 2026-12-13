@@ -2,14 +2,14 @@ module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
 #define STB_IMAGE_IMPLEMENTATION
-#include <stb_image.h>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <stb_image.h>
 #include <stdexcept>
-#include <utility>
 #include <vector>
+
 
 module cass.engine.graphics.vulkan.texture;
 
@@ -46,8 +46,8 @@ Texture::Texture(
     .arrayLayers = 1,
     .samples = vk::SampleCountFlagBits::e1,
     .tiling = vk::ImageTiling::eOptimal,
-    .usage = vk::ImageUsageFlagBits::eTransferDst |
-             vk::ImageUsageFlagBits::eSampled,
+    .usage =
+      vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled,
     .sharingMode = vk::SharingMode::eExclusive,
     .initialLayout = vk::ImageLayout::eUndefined,
   };
@@ -132,8 +132,8 @@ std::shared_ptr<Texture> Texture::LoadFromFile(
 
 std::shared_ptr<Texture> Texture::CreateFromRGBA(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
-  uint32_t width, uint32_t height, const void *rgbaPixels,
-  TextureFilter filter, TextureWrap wrap
+  uint32_t width, uint32_t height, const void *rgbaPixels, TextureFilter filter,
+  TextureWrap wrap
 ) {
   auto tex = std::shared_ptr<Texture>(
     new Texture(ctx, registry, width, height, filter, wrap)

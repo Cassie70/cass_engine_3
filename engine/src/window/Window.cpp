@@ -3,15 +3,14 @@ module;
 #define GLFW_INCLUDE_NONE
 #endif
 #include <GLFW/glfw3.h>
-#include <cmath>
-#include <iostream>
-#include <utility>
-#include <vector>
-
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <functional>
+#include <iostream>
 #include <string>
+#include <utility>
+
 module cass.engine.window.window;
 
 import cass.engine.event.gamepad_event;
@@ -161,8 +160,7 @@ void Window::pollGamepads() {
   for (std::size_t index = 0; index < gamepadCount; ++index) {
     const GamepadId gamepad = gamepadIdFromIndex(index);
     auto &previous = m_gamepads[index];
-    const bool connected =
-      glfwJoystickIsGamepad(toInt(gamepad)) == GLFW_TRUE;
+    const bool connected = glfwJoystickIsGamepad(toInt(gamepad)) == GLFW_TRUE;
 
     if (connected != previous.connected) {
       previous.connected = connected;

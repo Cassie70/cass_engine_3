@@ -5,14 +5,14 @@ module;
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
-#include <vulkan/vulkan_raii.hpp>
 #include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <limits>
-#include <ranges>
 #include <utility>
 #include <vector>
+#include <vulkan/vulkan_raii.hpp>
+
 
 module cass.engine.graphics.vulkan.swapchain;
 
@@ -90,16 +90,15 @@ void Swapchain::create(
 uint32_t
 Swapchain::chooseMinImageCount(const vk::SurfaceCapabilitiesKHR &capabilities) {
   uint32_t minCount = std::max(3u, capabilities.minImageCount);
-  if (
-    capabilities.maxImageCount > 0 && minCount > capabilities.maxImageCount
-  ) {
+  if (capabilities.maxImageCount > 0 && minCount > capabilities.maxImageCount) {
     minCount = capabilities.maxImageCount;
   }
   return minCount;
 }
 
-vk::SurfaceFormatKHR
-Swapchain::chooseSurfaceFormat(const std::vector<vk::SurfaceFormatKHR> &formats) {
+vk::SurfaceFormatKHR Swapchain::chooseSurfaceFormat(
+  const std::vector<vk::SurfaceFormatKHR> &formats
+) {
   assert(!formats.empty());
   for (const auto &fmt : formats) {
     if (
@@ -115,20 +114,21 @@ Swapchain::chooseSurfaceFormat(const std::vector<vk::SurfaceFormatKHR> &formats)
 
 vk::PresentModeKHR
 Swapchain::choosePresentMode(const std::vector<vk::PresentModeKHR> &modes) {
-  if (
-    std::ranges::any_of(modes, [](vk::PresentModeKHR m) {
-      return m == vk::PresentModeKHR::eMailbox;
-    })
-  ) {
+  if (std::ranges::any_of(modes, [](vk::PresentModeKHR m) {
+        return m == vk::PresentModeKHR::eMailbox;
+      })) {
     return vk::PresentModeKHR::eMailbox;
   }
   return vk::PresentModeKHR::eFifo;
 }
 
 vk::Extent2D Swapchain::chooseExtent(
-  const vk::SurfaceCapabilitiesKHR &capabilities, uint32_t width, uint32_t height
+  const vk::SurfaceCapabilitiesKHR &capabilities, uint32_t width,
+  uint32_t height
 ) {
-  if (capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()) {
+  if (
+    capabilities.currentExtent.width != std::numeric_limits<uint32_t>::max()
+  ) {
     return capabilities.currentExtent;
   }
   return {

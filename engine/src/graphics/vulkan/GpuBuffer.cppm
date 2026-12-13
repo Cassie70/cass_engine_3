@@ -1,7 +1,6 @@
 module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <vulkan/vulkan_raii.hpp>
-#include <cstddef>
 
 export module cass.engine.graphics.vulkan.gpu_buffer;
 
@@ -30,9 +29,8 @@ public:
 
   void *map();
   void unmap();
-  void write(
-    const void *data, vk::DeviceSize byteSize, vk::DeviceSize offset = 0
-  );
+  void
+  write(const void *data, vk::DeviceSize byteSize, vk::DeviceSize offset = 0);
 
   vk::Buffer getBuffer() const { return *m_buffer; }
   vk::DeviceSize getSize() const { return m_size; }

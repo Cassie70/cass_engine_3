@@ -1,13 +1,10 @@
 module;
-#include <miniaudio/miniaudio.h>
 #include <cmath>
-#include <cstdint>
 #include <filesystem>
 #include <format>
+#include <miniaudio/miniaudio.h>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
-#include <utility>
 
 module cass.engine.audio.detail.audio_sound;
 
@@ -20,16 +17,16 @@ std::string pathToUtf8(const std::filesystem::path &path) {
 }
 
 void throwAudioError(const char *operation, ma_result result) {
-  throw std::runtime_error(std::format(
-    "{}: {}.", operation, ma_result_description(result)
-  ));
+  throw std::runtime_error(
+    std::format("{}: {}.", operation, ma_result_description(result))
+  );
 }
 
 } // namespace
 
 AudioSound::AudioSound(
-  ma_engine &engine, ma_sound_group &group,
-  const std::filesystem::path &path, const AudioSoundOptions &options
+  ma_engine &engine, ma_sound_group &group, const std::filesystem::path &path,
+  const AudioSoundOptions &options
 ) {
   const ma_uint32 flags =
     options.streaming ? MA_SOUND_FLAG_STREAM : MA_SOUND_FLAG_DECODE;
@@ -47,24 +44,27 @@ AudioSound::AudioSound(
 #endif
 
   if (result != MA_SUCCESS) {
-    throw std::runtime_error(std::format(
-      "Failed to load audio file '{}': {}.", pathToUtf8(path),
-      ma_result_description(result)
-    ));
+    throw std::runtime_error(
+      std::format(
+        "Failed to load audio file '{}': {}.", pathToUtf8(path),
+        ma_result_description(result)
+      )
+    );
   }
   m_initialized = true;
 
   ma_uint32 channels = 0;
-  result = ma_sound_get_data_format(
-    &m_sound, nullptr, &channels, nullptr, nullptr, 0
-  );
+  result =
+    ma_sound_get_data_format(&m_sound, nullptr, &channels, nullptr, nullptr, 0);
   if (result != MA_SUCCESS) {
     ma_sound_uninit(&m_sound);
     m_initialized = false;
-    throw std::runtime_error(std::format(
-      "Failed to read audio format for '{}': {}.", pathToUtf8(path),
-      ma_result_description(result)
-    ));
+    throw std::runtime_error(
+      std::format(
+        "Failed to read audio format for '{}': {}.", pathToUtf8(path),
+        ma_result_description(result)
+      )
+    );
   }
 
   switch (options.spatialization) {

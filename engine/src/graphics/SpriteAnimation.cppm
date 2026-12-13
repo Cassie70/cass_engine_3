@@ -1,8 +1,6 @@
 module;
 #include <algorithm>
-#include <array>
 #include <cmath>
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -105,8 +103,7 @@ computeRows(const TextureHandle &spritesheet, const SpriteSheetGrid &grid) {
 /// });
 /// animator.play(DiablitoAnimation::WalkFront);
 /// ```
-template <SpriteAnimationSet Animations>
-class SpriteAnimator {
+template <SpriteAnimationSet Animations> class SpriteAnimator {
 public:
   using Animation = Animations;
 
@@ -231,9 +228,7 @@ public:
     return m_current ? static_cast<uint32_t>(m_current->frameIndex) : 0;
   }
 
-  bool isTransitioning() const noexcept {
-    return m_outgoing.has_value();
-  }
+  bool isTransitioning() const noexcept { return m_outgoing.has_value(); }
 
 private:
   struct Playback {

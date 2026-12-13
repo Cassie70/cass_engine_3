@@ -1,5 +1,4 @@
 module;
-#include <miniaudio/miniaudio.h>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -7,13 +6,13 @@ module;
 #include <format>
 #include <functional>
 #include <memory>
+#include <miniaudio/miniaudio.h>
 #include <stdexcept>
-#include <string>
 #include <type_traits>
 #include <typeindex>
-#include <typeinfo>
 #include <unordered_map>
 #include <utility>
+
 
 module cass.engine.audio.audio_manager;
 
@@ -51,17 +50,17 @@ void validatePitch(float pitch) {
 }
 
 void throwAudioError(const char *operation, ma_result result) {
-  throw std::runtime_error(std::format(
-    "{}: {}.", operation, ma_result_description(result)
-  ));
+  throw std::runtime_error(
+    std::format("{}: {}.", operation, ma_result_description(result))
+  );
 }
 
 struct AudioChannelKey {
   std::type_index type;
   std::uint64_t value;
 
-  friend bool operator==(const AudioChannelKey &, const AudioChannelKey &) =
-    default;
+  friend bool
+  operator==(const AudioChannelKey &, const AudioChannelKey &) = default;
 };
 
 struct AudioChannelKeyHash {
@@ -154,9 +153,8 @@ public:
   bool unloadSound(std::uint64_t id) { return m_sounds.erase(id) != 0; }
 
 private:
-  std::unordered_map<
-    std::uint64_t, std::unique_ptr<detail::AudioChannel>
-  > m_channels;
+  std::unordered_map<std::uint64_t, std::unique_ptr<detail::AudioChannel>>
+    m_channels;
   std::unordered_map<AudioChannelKey, std::uint64_t, AudioChannelKeyHash>
     m_channelsByKey;
   std::unordered_map<std::uint64_t, std::unique_ptr<detail::AudioSound>>
@@ -184,7 +182,9 @@ void AudioManager::Initialize(const AudioManagerConfig &config) {
 
 void AudioManager::Shutdown() noexcept { s_state.reset(); }
 
-bool AudioManager::IsInitialized() noexcept { return static_cast<bool>(s_state); }
+bool AudioManager::IsInitialized() noexcept {
+  return static_cast<bool>(s_state);
+}
 
 void AudioManager::CreateChannelImpl(
   std::type_index channelType, std::uint64_t channelValue, float volume
@@ -255,9 +255,7 @@ void AudioManager::SetMasterVolume(float volume) {
 void AudioManager::SetChannelVolumeImpl(
   std::type_index channelType, std::uint64_t channelValue, float volume
 ) {
-  active()
-    .getChannel({channelType, channelValue})
-    .setVolume(volume);
+  active().getChannel({channelType, channelValue}).setVolume(volume);
 }
 
 void AudioManager::SetListenerPosition(const Vec3 &position) {

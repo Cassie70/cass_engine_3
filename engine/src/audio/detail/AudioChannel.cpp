@@ -1,9 +1,8 @@
 module;
-#include <miniaudio/miniaudio.h>
 #include <cmath>
 #include <format>
+#include <miniaudio/miniaudio.h>
 #include <stdexcept>
-#include <utility>
 
 module cass.engine.audio.detail.audio_channel;
 
@@ -16,12 +15,13 @@ AudioChannel::AudioChannel(ma_engine &engine, float initialVolume) {
     );
   }
 
-  const ma_result result =
-    ma_sound_group_init(&engine, 0, nullptr, &m_group);
+  const ma_result result = ma_sound_group_init(&engine, 0, nullptr, &m_group);
   if (result != MA_SUCCESS) {
-    throw std::runtime_error(std::format(
-      "Failed to initialize audio channel: {}.", ma_result_description(result)
-    ));
+    throw std::runtime_error(
+      std::format(
+        "Failed to initialize audio channel: {}.", ma_result_description(result)
+      )
+    );
   }
   m_initialized = true;
   ma_sound_group_set_volume(&m_group, initialVolume);
