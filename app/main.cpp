@@ -278,60 +278,41 @@ private:
 
   void onEvent(const Event &event) override {
     ++m_eventCount;
-    // El visitante debe cubrir todos los tipos de Event: si añades uno al motor
-    // y no lo manejas aquí, no compila.
+
+    // Solo se manejan los eventos que interesan. El resto (mouse, botones y
+    // ejes de gamepad) se ignora sin escribir un handler vacío por periférico.
     dispatchEvent(
       event,
-      Overloaded{
-        [this](const KeyPressedEvent &keyEvent) {
-          if (keyEvent.key == Key::Space) {
-            AudioManager::Play(m_machineGun);
-            m_lastEvent = "Machine gun sound";
-            return;
-          }
-          m_lastEvent = "Key pressed";
-        },
-        [this](const KeyReleasedEvent &) { m_lastEvent = "Key released"; },
-        [this](const KeyRepeatedEvent &keyEvent) {
-          if (
-            keyEvent.key == Key::Space && !AudioManager::IsPlaying(m_machineGun)
-          ) {
-            AudioManager::Play(m_machineGun);
-            m_lastEvent = "Machine gun sound";
-            return;
-          }
-          m_lastEvent = "Key pressed";
-        },
-        [this](const TextInputEvent &) { m_lastEvent = "Text input"; },
-        [this](const MouseButtonPressedEvent &) {
-          m_lastEvent = "Mouse button pressed";
-        },
-        [this](const MouseButtonReleasedEvent &) {
-          m_lastEvent = "Mouse button released";
-        },
-        [this](const MouseMovedEvent &) { m_lastEvent = "Mouse moved"; },
-        [this](const MouseScrolledEvent &) { m_lastEvent = "Mouse scrolled"; },
-        [this](const GamepadConnectedEvent &gamepadEvent) {
-          m_lastEvent = std::format(
-            "Gamepad {} connected",
-            // Se muestra numerado desde 1, como los nombres del enum.
-            toInt(gamepadEvent.gamepad) + 1
-          );
-        },
-        [this](const GamepadDisconnectedEvent &gamepadEvent) {
-          m_lastEvent = std::format(
-            "Gamepad {} disconnected", toInt(gamepadEvent.gamepad) + 1
-          );
-        },
-        [this](const GamepadButtonPressedEvent &) {
-          m_lastEvent = "Gamepad button pressed";
-        },
-        [this](const GamepadButtonReleasedEvent &) {
-          m_lastEvent = "Gamepad button released";
-        },
-        [this](const GamepadAxisMovedEvent &) {
-          m_lastEvent = "Gamepad axis moved";
-        },
+      [this](const KeyPressedEvent &keyEvent) {
+        if (keyEvent.key == Key::Space) {
+          AudioManager::Play(m_machineGun);
+          m_lastEvent = "Machine gun sound";
+          return;
+        }
+        m_lastEvent = "Key pressed";
+      },
+      [this](const KeyReleasedEvent &) { m_lastEvent = "Key released"; },
+      [this](const KeyRepeatedEvent &keyEvent) {
+        if (
+          keyEvent.key == Key::Space && !AudioManager::IsPlaying(m_machineGun)
+        ) {
+          AudioManager::Play(m_machineGun);
+          m_lastEvent = "Machine gun sound";
+          return;
+        }
+        m_lastEvent = "Key pressed";
+      },
+      [this](const GamepadConnectedEvent &gamepadEvent) {
+        m_lastEvent = std::format(
+          "Gamepad {} connected",
+          // Se muestra numerado desde 1, como los nombres del enum.
+          toInt(gamepadEvent.gamepad) + 1
+        );
+      },
+      [this](const GamepadDisconnectedEvent &gamepadEvent) {
+        m_lastEvent = std::format(
+          "Gamepad {} disconnected", toInt(gamepadEvent.gamepad) + 1
+        );
       }
     );
   }
