@@ -191,6 +191,16 @@ public:
     return x * v.x + y * v.y;
   }
 
+  /// Computes the 2D cross product (z component) with another 2D vector.
+  ///
+  /// @param v The other 2D vector.
+  /// @return The signed scalar z component of the cross product.
+  T cross(const Vector2 &v) const
+    requires Multipliable<T> && Subtractable<T>
+  {
+    return x * v.y - y * v.x;
+  }
+
   /// Computes the magnitude (length) of the 2D vector.
   ///
   /// @return The magnitude of the 2D vector scalar result.
@@ -216,6 +226,15 @@ public:
     }
 
     return *this;
+  }
+
+  /// Returns the vector rotated ninety degrees counter-clockwise.
+  ///
+  /// @return A vector perpendicular to this one.
+  Vector2 perpendicular() const
+    requires Negatable<T>
+  {
+    return Vector2(-y, x);
   }
 
   /// Outputs the 2D vector to an output stream.

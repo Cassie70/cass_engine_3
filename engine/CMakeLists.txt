@@ -14,6 +14,7 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(dependencies/glfw)
 add_subdirectory(dependencies/cass/json)
+add_subdirectory(dependencies/cass/physics)
 add_subdirectory(dependencies/freetype)
 
 find_package(Vulkan REQUIRED)
