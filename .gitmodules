@@ -7,3 +7,6 @@
 [submodule "engine/dependencies/freetype"]
 	path = engine/dependencies/freetype
 	url = https://gitlab.freedesktop.org/freetype/freetype.git
+[submodule "engine/dependencies/cass/physics"]
+	path = engine/dependencies/cass/physics
+	url = https://github.com/Cassie70/cass_physics.git
