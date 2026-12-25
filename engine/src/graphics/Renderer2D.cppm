@@ -60,6 +60,9 @@ public:
   void setClearColor(const Color &color) { m_clearColor = color; }
   void setCamera(const Camera2D &camera);
   void resetCamera();
+  /// Forces everything submitted afterwards into later draw batches, even
+  /// when camera and scissor are unchanged. Used to keep the UI pass on top.
+  void beginOverlayPass();
 
   void pushClipRect(const RectF &rect);
   void popClipRect();

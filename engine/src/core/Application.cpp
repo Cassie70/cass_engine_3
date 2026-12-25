@@ -1,27 +1,31 @@
 module;
 #include <memory>
+#include <chrono>
 
 module cass.engine.core.application;
 
 import cass.engine.audio.audio_manager;
-import cass.engine.core.time;
 import cass.engine.graphics.detail.active_renderer;
 import cass.engine.graphics.render;
 import cass.engine.graphics.renderer2d;
 import cass.engine.graphics.vulkan.swapchain;
 import cass.engine.graphics.vulkan.vulkan_context;
+import cass.engine.ui;
 
 namespace cass::engine {
 
 struct Application::Impl {
   explicit Impl(Window &window)
       : vulkan(window), swapchain(vulkan, window),
-        renderer(vulkan, swapchain, window) {}
+        renderer(vulkan, swapchain, window),
+        lastSample(std::chrono::steady_clock::now()) {}
 
   VulkanContext vulkan;
   Swapchain swapchain;
   Renderer2D renderer;
   bool ownsAudioManager = false;
+  std::chrono::steady_clock::time_point lastSample;
+  float deltaSeconds = 0.0f;
 };
 
 Application::Application(const WindowProperties &properties)
@@ -36,6 +40,7 @@ Application::Application(const WindowProperties &properties)
 
 Application::~Application() {
   window.setEventCallback({});
+  detail::ResetUI();
   detail::bindRenderer(nullptr);
   if (m_impl->ownsAudioManager) {
     AudioManager::Shutdown();
@@ -44,9 +49,20 @@ Application::~Application() {
 
 void Application::step() {
   window.update();
-  Time::Update();
+  const auto now = std::chrono::steady_clock::now();
+  m_impl->deltaSeconds = std::chrono::duration<float>(now - m_impl->lastSample).count();
+  m_impl->lastSample = now;
   m_impl->renderer.beginFrame();
-  onUpdate(Time::GetDeltaTime());
+  detail::BeginRenderFrame();
+  detail::BeginUIFrame();
+  try {
+    onUpdate(m_impl->deltaSeconds);
+    detail::EndUIFrame();
+  } catch (...) {
+    detail::EndRenderFrame();
+    throw;
+  }
+  detail::EndRenderFrame();
   m_impl->renderer.endFrameAndPresent();
 }
 

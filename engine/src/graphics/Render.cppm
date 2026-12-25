@@ -1,61 +1,104 @@
 module;
 #include <cstdint>
-#include <filesystem>
+#include <string_view>
+#include <utility>
 
 export module cass.engine.graphics.render;
 
+export import cass.engine.graphics.animated_sprite;
 export import cass.engine.graphics.camera2d;
 export import cass.engine.graphics.drawables;
-export import cass.engine.graphics.sprite_animation;
 export import cass.engine.graphics.text.font;
 export import cass.engine.graphics.types;
-export import cass.engine.graphics.vulkan.texture;
 
 export namespace cass::engine {
 
-/// Immediate-mode drawing facade. Every call targets the renderer owned by the
-/// running `Application`; calling it with no application running throws
-/// `std::logic_error`.
+struct AnimatedSpriteDrawOptions {
+  /// World-pixel size. Zero selects the sheet's native frame size.
+  Vec2 size{0.0f, 0.0f};
+  bool flipX = false;
+  bool flipY = false;
+  /// Where `position` sits inside the sprite. The default is the bottom
+  /// centre, i.e. the character's feet.
+  Vec2 anchor{0.5f, 1.0f};
+  float layer = 0.0f;
+  uint32_t color = 0xFFFFFFFF;
+  float rotation = 0.0f;
+};
+
+/// Immediate drawing facade for the current Application frame. World and clip
+/// scopes restore their previous state even when a callback throws.
 class Render {
 public:
-  static void SetClearColor(uint32_t rgba);
-  static void BeginCamera(const Camera2D &camera);
-  static void EndCamera();
-  static void PushClipRect(const RectF &rect);
-  static void PopClipRect();
+  /// Frame clear color, RRGGBBAA. Call before submitting geometry.
+  static void Clear(uint32_t rgba);
 
-  static void Sprite(const SpriteProperties &desc);
+  /// Opens a render-world scope with an identity pixel camera.
+  template <typename Body> static void World(Body &&body) {
+    enterWorld(nullptr);
+    try {
+      std::forward<Body>(body)();
+    } catch (...) {
+      exitWorld();
+      throw;
+    }
+    exitWorld();
+  }
 
-  /// Submits every sprite of an animation state in a single call:
-  /// `Render::AnimatedSprite(animator.frame({...}))`.
-  static void AnimatedSprite(const SpriteFrame &frame);
+  /// Opens a render-world scope with an explicit Camera2D.
+  template <typename Body>
+  static void World(const Camera2D &camera, Body &&body) {
+    enterWorld(&camera);
+    try {
+      std::forward<Body>(body)();
+    } catch (...) {
+      exitWorld();
+      throw;
+    }
+    exitWorld();
+  }
 
-  static void Rectangle(const RectangleProperties &desc);
-  static void Circle(const CircleProperties &desc);
-  static void Line(const LineProperties &desc);
-  static void Text(const TextProperties &desc);
+  /// Nests an axis-aligned clip rectangle in render-world pixels.
+  template <typename Body>
+  static void Clip(const RectF &rect, Body &&body) {
+    enterClip(rect);
+    try {
+      std::forward<Body>(body)();
+    } catch (...) {
+      exitClip();
+      throw;
+    }
+    exitClip();
+  }
 
-  static TextureHandle LoadTexture(
-    const std::filesystem::path &path,
-    TextureFilter filter = TextureFilter::Linear,
-    TextureWrap wrap = TextureWrap::ClampToEdge
+  /// Draws the sampled frame(s) of an AnimatedSprite. The position is the
+  /// anchor point: bottom-centre by default. It never advances animation time.
+  static void AnimatedSprite(
+    const ::cass::engine::AnimatedSprite &sprite, Vec2 position,
+    AnimatedSpriteDrawOptions options = {}
   );
-  static TextureHandle CreateTexture(
-    uint32_t width, uint32_t height, const void *rgbaPixels,
-    TextureFilter filter = TextureFilter::Linear,
-    TextureWrap wrap = TextureWrap::ClampToEdge
-  );
 
-  static FontHandle LoadFont(
-    const std::filesystem::path &ttfPath, float atlasGlyphSize = 48.0f,
-    float pxRange = 6.0f
-  );
-  static FontHandle LoadFontAtlas(
-    const std::filesystem::path &jsonPath, const std::filesystem::path &pngPath
-  );
+  static void Sprite(const SpriteProperties &properties);
+  static void Rectangle(const RectangleProperties &properties);
+  static void Circle(const CircleProperties &properties);
+  static void Line(const LineProperties &properties);
+  static void Text(const TextProperties &properties);
 
-  static RenderStats GetStats();
-  static Vec2 GetViewportSize();
+  [[nodiscard]] static RenderStats Stats();
+  [[nodiscard]] static Vec2 ViewportSize();
+
+private:
+  static void enterWorld(const Camera2D *camera);
+  static void exitWorld();
+  static void enterClip(const RectF &rect);
+  static void exitClip();
 };
+
+namespace detail {
+/// Application lifecycle hooks; game code normally never calls these.
+void BeginRenderFrame();
+void EndRenderFrame();
+bool RenderFrameActive() noexcept;
+} // namespace detail
 
 } // namespace cass::engine

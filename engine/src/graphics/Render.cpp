@@ -1,8 +1,13 @@
 module;
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <filesystem>
+#include <optional>
+#include <stdexcept>
+#include <string>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 module cass.engine.graphics.render;
 
@@ -12,116 +17,244 @@ import cass.engine.graphics.renderer2d;
 namespace cass::engine {
 
 namespace {
+
 using detail::activeRenderer;
+
+struct RenderScopeState {
+  bool frameActive = false;
+  int worldDepth = 0;
+  int clipDepth = 0;
+  std::vector<std::optional<Camera2D>> cameras;
+};
+
+RenderScopeState &scopeState() {
+  static thread_local RenderScopeState state;
+  return state;
+}
+
+void requireFrame(const char *operation) {
+  if (!scopeState().frameActive) {
+    throw std::logic_error(
+      std::string(operation) +
+      " is only valid while Application is processing a frame."
+    );
+  }
+}
+
+[[nodiscard]] uint32_t withOpacity(uint32_t rgba, float opacity) {
+  const float alpha = static_cast<float>(rgba & 0xFFu) * opacity;
+  const uint32_t a =
+    static_cast<uint32_t>(std::clamp(std::lround(alpha), 0L, 255L));
+  return (rgba & 0xFFFFFF00u) | a;
+}
+
 } // namespace
 
-void Render::SetClearColor(uint32_t rgba) {
+namespace detail {
+
+void BeginRenderFrame() {
+  auto &state = scopeState();
+  state = {};
+  state.frameActive = true;
+  activeRenderer().resetCamera();
+}
+
+void EndRenderFrame() {
+  auto &state = scopeState();
+  state = {};
+}
+
+bool RenderFrameActive() noexcept { return scopeState().frameActive; }
+
+} // namespace detail
+
+void Render::Clear(uint32_t rgba) {
+  requireFrame("Render::Clear");
   activeRenderer().setClearColor(Color::FromHex(rgba));
 }
 
-void Render::BeginCamera(const Camera2D &camera) {
-  activeRenderer().setCamera(camera);
+void Render::enterWorld(const Camera2D *camera) {
+  requireFrame("Render::World");
+  auto &state = scopeState();
+  if (state.clipDepth != 0) {
+    throw std::logic_error(
+      "Render::World cannot change camera inside an active Clip scope."
+    );
+  }
+  state.cameras.emplace_back();
+  if (state.worldDepth > 0) {
+    // The caller's camera cannot be read back from Renderer2D, so nested
+    // worlds are intentionally not supported. This avoids silently restoring
+    // a screen camera in place of the enclosing one.
+    state.cameras.pop_back();
+    throw std::logic_error("Render::World scopes cannot be nested.");
+  }
+  if (camera) {
+    activeRenderer().setCamera(*camera);
+  } else {
+    activeRenderer().resetCamera();
+  }
+  ++state.worldDepth;
 }
 
-void Render::EndCamera() { activeRenderer().resetCamera(); }
+void Render::exitWorld() {
+  auto &state = scopeState();
+  if (state.worldDepth <= 0) {
+    return;
+  }
+  --state.worldDepth;
+  activeRenderer().resetCamera();
+  if (!state.cameras.empty()) {
+    state.cameras.pop_back();
+  }
+}
 
-void Render::PushClipRect(const RectF &rect) {
+void Render::enterClip(const RectF &rect) {
+  requireFrame("Render::Clip");
   activeRenderer().pushClipRect(rect);
+  ++scopeState().clipDepth;
 }
 
-void Render::PopClipRect() { activeRenderer().popClipRect(); }
+void Render::exitClip() {
+  if (scopeState().clipDepth <= 0) {
+    return;
+  }
+  activeRenderer().popClipRect();
+  --scopeState().clipDepth;
+}
+
+void Render::AnimatedSprite(
+  const ::cass::engine::AnimatedSprite &sprite, Vec2 position,
+  AnimatedSpriteDrawOptions options
+) {
+  requireFrame("Render::AnimatedSprite");
+  const AnimatedSpriteSample sample = sprite.sample();
+  const SpriteSheetLayout &layout = sprite.layout();
+  const Vec2 native{
+    static_cast<float>(layout.grid().frameWidth),
+    static_cast<float>(layout.grid().frameHeight),
+  };
+  const Vec2 size = {
+    options.size.x > 0.0f ? options.size.x : native.x,
+    options.size.y > 0.0f ? options.size.y : native.y,
+  };
+  if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
+      !std::isfinite(size.x) || !std::isfinite(size.y) ||
+      size.x <= 0.0f || size.y <= 0.0f ||
+      !std::isfinite(options.anchor.x) || !std::isfinite(options.anchor.y) ||
+      !std::isfinite(options.rotation) || !std::isfinite(options.layer)) {
+    throw std::invalid_argument(
+      "Render::AnimatedSprite needs finite geometry and positive size."
+    );
+  }
+
+  for (std::size_t index = 0; index < sample.count; ++index) {
+    const AnimatedSpriteSample::Layer &layer = sample.layers[index];
+    const UVRect uv = layout.cellUV(layer.cell);
+    Render::Sprite(
+      SpriteProperties{
+        .position = position,
+        .size = size,
+        .uv = uv,
+        .texture = sprite.texture(),
+        .color = withOpacity(options.color, layer.opacity),
+        .rotation = options.rotation,
+        .pivot = options.anchor,
+        .cornerRadius = 0.0f,
+        .flipX = options.flipX,
+        .flipY = options.flipY,
+        .layer = options.layer,
+      }
+    );
+  }
+}
 
 void Render::Sprite(const SpriteProperties &properties) {
+  requireFrame("Render::Sprite");
   auto &r = activeRenderer();
-  TextureHandle tex =
+  TextureHandle texture =
     properties.texture ? properties.texture : r.getWhiteTexture();
 
   Vec2 size = properties.size;
   if (size.x <= 0.0f && size.y <= 0.0f) {
-    Vec2 texSize = tex->getSize();
+    Vec2 texSize = texture->getSize();
     size.x = texSize.x * std::abs(properties.uv.u1 - properties.uv.u0);
     size.y = texSize.y * std::abs(properties.uv.v1 - properties.uv.v0);
   }
 
-  float u0 = properties.flipX ? properties.uv.u1 : properties.uv.u0;
-  float u1 = properties.flipX ? properties.uv.u0 : properties.uv.u1;
-  float v0 = properties.flipY ? properties.uv.v1 : properties.uv.v0;
-  float v1 = properties.flipY ? properties.uv.v0 : properties.uv.v1;
+  const float u0 = properties.flipX ? properties.uv.u1 : properties.uv.u0;
+  const float u1 = properties.flipX ? properties.uv.u0 : properties.uv.u1;
+  const float v0 = properties.flipY ? properties.uv.v1 : properties.uv.v0;
+  const float v1 = properties.flipY ? properties.uv.v0 : properties.uv.v1;
 
-  DrawInstanceData inst;
-  inst.pos = properties.position;
-  inst.size = size;
-  inst.uvMin = {u0, v0};
-  inst.uvMax = {u1, v1};
-  inst.color = Color::FromHex(properties.color);
-  inst.pivot = properties.pivot;
-  inst.rotation = properties.rotation;
-  inst.cornerRadius = properties.cornerRadius;
-  inst.textureIndex = tex->getBindlessIndex();
-  inst.mode = static_cast<uint32_t>(RenderMode::Sprite);
-
-  r.submitInstance(inst, properties.layer);
-}
-
-void Render::AnimatedSprite(const SpriteFrame &frame) {
-  for (const SpriteProperties &sprite : frame) {
-    Render::Sprite(sprite);
-  }
+  DrawInstanceData instance{};
+  instance.pos = properties.position;
+  instance.size = size;
+  instance.uvMin = {u0, v0};
+  instance.uvMax = {u1, v1};
+  instance.color = Color::FromHex(properties.color);
+  instance.pivot = properties.pivot;
+  instance.rotation = properties.rotation;
+  instance.cornerRadius = properties.cornerRadius;
+  instance.textureIndex = texture->getBindlessIndex();
+  instance.mode = static_cast<uint32_t>(RenderMode::Sprite);
+  r.submitInstance(instance, properties.layer);
 }
 
 void Render::Rectangle(const RectangleProperties &properties) {
-  DrawInstanceData inst;
-  inst.pos = properties.position;
-  inst.size = properties.size;
-  inst.color = Color::FromHex(properties.color);
-  inst.borderColor = Color::FromHex(properties.borderColor);
-  inst.borderWidth = properties.borderWidth;
-  inst.cornerRadius = properties.cornerRadius;
-  inst.rotation = properties.rotation;
-  inst.pivot = properties.pivot;
-  inst.mode = static_cast<uint32_t>(RenderMode::RectSDF);
-
-  activeRenderer().submitInstance(inst, properties.layer);
+  requireFrame("Render::Rectangle");
+  DrawInstanceData instance{};
+  instance.pos = properties.position;
+  instance.size = properties.size;
+  instance.color = Color::FromHex(properties.color);
+  instance.borderColor = Color::FromHex(properties.borderColor);
+  instance.borderWidth = properties.borderWidth;
+  instance.cornerRadius = properties.cornerRadius;
+  instance.rotation = properties.rotation;
+  instance.pivot = properties.pivot;
+  instance.mode = static_cast<uint32_t>(RenderMode::RectSDF);
+  activeRenderer().submitInstance(instance, properties.layer);
 }
 
 void Render::Circle(const CircleProperties &properties) {
-  DrawInstanceData inst;
-  inst.pos = properties.position;
-  inst.size = {
+  requireFrame("Render::Circle");
+  DrawInstanceData instance{};
+  instance.pos = properties.position;
+  instance.size = {
     properties.radius * 2.0f * properties.scale.x,
-    properties.radius * 2.0f * properties.scale.y
+    properties.radius * 2.0f * properties.scale.y,
   };
-  inst.color = Color::FromHex(properties.color);
-  inst.borderColor = Color::FromHex(properties.borderColor);
-  inst.borderWidth = properties.borderWidth;
-  inst.pivot = properties.pivot;
-  inst.mode = static_cast<uint32_t>(RenderMode::CircleSDF);
-
-  activeRenderer().submitInstance(inst, properties.layer);
+  instance.color = Color::FromHex(properties.color);
+  instance.borderColor = Color::FromHex(properties.borderColor);
+  instance.borderWidth = properties.borderWidth;
+  instance.pivot = properties.pivot;
+  instance.mode = static_cast<uint32_t>(RenderMode::CircleSDF);
+  activeRenderer().submitInstance(instance, properties.layer);
 }
 
 void Render::Line(const LineProperties &properties) {
-  Vec2 delta = properties.end - properties.start;
-  float len = delta.magnitude();
-  if (len <= 0.0f && properties.thickness <= 0.0f) {
+  requireFrame("Render::Line");
+  const Vec2 delta = properties.end - properties.start;
+  const float length = delta.magnitude();
+  if (length <= 0.0f && properties.thickness <= 0.0f) {
     return;
   }
-  Vec2 center = (properties.start + properties.end) * 0.5f;
-  float angle = std::atan2(delta.y, delta.x);
+  const Vec2 center = (properties.start + properties.end) * 0.5f;
+  const float angle = std::atan2(delta.y, delta.x);
 
-  DrawInstanceData inst;
-  inst.pos = center;
-  inst.size = {len + properties.thickness, properties.thickness};
-  inst.color = Color::FromHex(properties.color);
-  inst.pivot = {0.5f, 0.5f};
-  inst.rotation = angle;
-  inst.cornerRadius = properties.thickness * 0.5f;
-  inst.mode = static_cast<uint32_t>(RenderMode::RectSDF);
-
-  activeRenderer().submitInstance(inst, properties.layer);
+  DrawInstanceData instance{};
+  instance.pos = center;
+  instance.size = {length + properties.thickness, properties.thickness};
+  instance.color = Color::FromHex(properties.color);
+  instance.pivot = {0.5f, 0.5f};
+  instance.rotation = angle;
+  instance.cornerRadius = properties.thickness * 0.5f;
+  instance.mode = static_cast<uint32_t>(RenderMode::RectSDF);
+  activeRenderer().submitInstance(instance, properties.layer);
 }
 
 void Render::Text(const TextProperties &properties) {
+  requireFrame("Render::Text");
   if (!properties.font || properties.text.empty()) {
     return;
   }
@@ -133,35 +266,14 @@ void Render::Text(const TextProperties &properties) {
   );
 }
 
-TextureHandle Render::LoadTexture(
-  const std::filesystem::path &path, TextureFilter filter, TextureWrap wrap
-) {
-  return activeRenderer().loadTexture(path, filter, wrap);
+RenderStats Render::Stats() {
+  requireFrame("Render::Stats");
+  return activeRenderer().getStats();
 }
 
-TextureHandle Render::CreateTexture(
-  uint32_t width, uint32_t height, const void *rgbaPixels, TextureFilter filter,
-  TextureWrap wrap
-) {
-  return activeRenderer().createTexture(
-    width, height, rgbaPixels, filter, wrap
-  );
+Vec2 Render::ViewportSize() {
+  requireFrame("Render::ViewportSize");
+  return activeRenderer().getViewportSize();
 }
-
-FontHandle Render::LoadFont(
-  const std::filesystem::path &ttfPath, float atlasGlyphSize, float pxRange
-) {
-  return Font::LoadFromFile(ttfPath, atlasGlyphSize, pxRange);
-}
-
-FontHandle Render::LoadFontAtlas(
-  const std::filesystem::path &jsonPath, const std::filesystem::path &pngPath
-) {
-  return Font::LoadFromAtlas(jsonPath, pngPath);
-}
-
-RenderStats Render::GetStats() { return activeRenderer().getStats(); }
-
-Vec2 Render::GetViewportSize() { return activeRenderer().getViewportSize(); }
 
 } // namespace cass::engine

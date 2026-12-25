@@ -362,6 +362,20 @@ void Renderer2D::resetCamera() {
   startNewBatchIfNeeded();
 }
 
+void Renderer2D::beginOverlayPass() {
+  if (m_batches.empty() || m_batches.back().count == 0) {
+    return;
+  }
+  m_batches.push_back(
+    DrawBatch{
+      .viewProj = m_currentViewProj,
+      .scissor = currentScissor(),
+      .startIndex = static_cast<uint32_t>(m_submitted.size()),
+      .count = 0,
+    }
+  );
+}
+
 void Renderer2D::pushClipRect(const RectF &rect) {
   auto ext = m_swapchain.getExtent();
   int32_t x0 = std::max(0, static_cast<int32_t>(std::floor(rect.x)));

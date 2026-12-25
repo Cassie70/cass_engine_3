@@ -750,9 +750,13 @@ void Font::drawText(
     size_t lineIndex = 0;
   };
 
-  std::vector<PositionedGlyph> laidOut;
+  // Text is laid out every frame. Keep the temporary geometry per thread so
+  // steady-state UI drawing does not allocate for each label.
+  static thread_local std::vector<PositionedGlyph> laidOut;
+  laidOut.clear();
   laidOut.reserve(text.size());
-  std::vector<float> lineWidths;
+  static thread_local std::vector<float> lineWidths;
+  lineWidths.clear();
 
   float penX = 0.0f;
   float baselineY = m_ascender * fontSize;

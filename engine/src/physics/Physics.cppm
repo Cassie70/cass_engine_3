@@ -1,0 +1,124 @@
+module;
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <span>
+
+export module cass.engine.physics;
+
+export import cass.engine.core.geometry;
+export import cass.engine.physics.types;
+
+export namespace cass::engine {
+
+class PhysicsWorld2D;
+
+/// A stable, non-owning reference to a body. The world is the owner. Destroy
+/// the body or its world and the reference becomes invalid; a new body never
+/// reuses an old handle.
+class BodyHandle {
+public:
+  BodyHandle() = default;
+
+  explicit operator bool() const noexcept { return m_slot != 0; }
+  friend bool operator==(const BodyHandle &, const BodyHandle &) = default;
+
+  std::uint64_t id() const noexcept { return m_slot; }
+
+private:
+  friend class PhysicsWorld2D;
+
+  BodyHandle(
+    std::uint64_t world, std::uint32_t slot, std::uint32_t generation
+  )
+      : m_world(world), m_slot(slot), m_generation(generation) {}
+
+  std::uint64_t m_world = 0;
+  std::uint64_t m_slot = 0;
+  std::uint32_t m_generation = 0;
+};
+
+/// Identifies all static boxes added from one tile-map query. Removing the
+/// group removes every box that still exists, including after individual
+/// bodies were destroyed.
+class StaticColliderGroup {
+public:
+  StaticColliderGroup() = default;
+  explicit operator bool() const noexcept { return m_slot != 0; }
+  friend bool operator==(
+    const StaticColliderGroup &, const StaticColliderGroup &
+  ) = default;
+
+private:
+  friend class PhysicsWorld2D;
+  StaticColliderGroup(std::uint64_t world, std::uint64_t slot)
+      : m_world(world), m_slot(slot) {}
+  std::uint64_t m_world = 0;
+  std::uint64_t m_slot = 0;
+};
+
+/// An independent 2D rigid-body world. It owns all bodies; the application
+/// owns the world. Positions and sizes are metres, velocities m/s, forces N
+/// and impulses N*s. Y points up, matching `gravityY = -9.81`.
+class PhysicsWorld2D {
+public:
+  explicit PhysicsWorld2D(const PhysicsWorld2DOptions &options = {});
+  ~PhysicsWorld2D();
+
+  PhysicsWorld2D(const PhysicsWorld2D &) = delete;
+  PhysicsWorld2D &operator=(const PhysicsWorld2D &) = delete;
+  PhysicsWorld2D(PhysicsWorld2D &&) noexcept;
+  PhysicsWorld2D &operator=(PhysicsWorld2D &&) noexcept;
+
+  BodyHandle addBody(const BodyDesc &desc);
+  BodyHandle addCircle(const CircleBodyDesc &desc);
+  BodyHandle addBox(const BoxBodyDesc &desc);
+  BodyHandle addAabb(const BoxBodyDesc &desc);
+  void destroyBody(BodyHandle handle);
+  void clearBodies();
+  [[nodiscard]] bool isValid(BodyHandle handle) const noexcept;
+  [[nodiscard]] std::size_t bodyCount() const noexcept;
+
+  /// Converts pixel rectangles from render space (Y down, top-left origin) to
+  /// static bodies in physical space (Y up, centre origin). The current
+  /// `pixelsPerMeter` is applied once, here at the boundary.
+  StaticColliderGroup addStaticBoxes(std::span<const PixelBox> boxes);
+  void removeStaticBoxes(StaticColliderGroup group);
+
+  [[nodiscard]] Vec2 position(BodyHandle handle) const;
+  [[nodiscard]] float rotation(BodyHandle handle) const;
+  [[nodiscard]] Vec2 linearVelocity(BodyHandle handle) const;
+  [[nodiscard]] float angularVelocity(BodyHandle handle) const;
+  [[nodiscard]] bool isSleeping(BodyHandle handle) const;
+  [[nodiscard]] const PhysicsShape &shape(BodyHandle handle) const;
+
+  void setPosition(BodyHandle handle, Vec2 position);
+  void setRotation(BodyHandle handle, float rotation);
+  void setLinearVelocity(BodyHandle handle, Vec2 velocity);
+  void setAngularVelocity(BodyHandle handle, float angularVelocity);
+  void applyForce(BodyHandle handle, Vec2 force);
+  void applyImpulse(BodyHandle handle, Vec2 impulse);
+
+  [[nodiscard]] Vec2 gravity() const noexcept;
+  void setGravity(Vec2 gravity);
+  [[nodiscard]] float pixelsPerMeter() const noexcept;
+
+  /// Converts a point between render-world pixels (Y down) and physical
+  /// metres (Y up). These helpers do not alter the simulation.
+  [[nodiscard]] Vec2 toPixels(Vec2 meters) const noexcept;
+  [[nodiscard]] Vec2 toMeters(Vec2 pixels) const noexcept;
+
+  /// Fixed-step accumulator. Call once per frame with the frame's seconds.
+  void step(float deltaSeconds);
+  [[nodiscard]] PhysicsStats stats() const noexcept;
+
+  /// Draws circles/boxes into the active `Render::World` pass. Intended for a
+  /// debug toggle; it does not change the world.
+  void drawDebug(const PhysicsDebugDraw &options = {});
+
+private:
+  struct Impl;
+  std::unique_ptr<Impl> m_impl;
+};
+
+} // namespace cass::engine

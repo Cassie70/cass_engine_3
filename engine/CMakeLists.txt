@@ -181,23 +181,34 @@ add_library(engine STATIC)
 target_sources(engine
   PUBLIC
     FILE_SET CXX_MODULES FILES
+      src/Engine.cppm
       src/audio/AudioManager.cppm
       src/core/Application.cppm
-      src/core/Time.cppm
+      src/core/Geometry.cppm
       src/graphics/Drawables.cppm
+      src/graphics/AnimatedSprite.cppm
+      src/graphics/Resources.cppm
       src/graphics/Render.cppm
-      src/graphics/SpriteAnimation.cppm
+      src/graphics/SpriteSheet.cppm
+      src/graphics/TileMap2D.cppm
       src/graphics/text/Font.cppm
+      src/physics/PhysicsTypes.cppm
+      src/physics/Physics.cppm
+      src/ui/UI.cppm
 )
 
 target_sources(engine
   PRIVATE
     src/audio/AudioManager.cpp
     src/core/Application.cpp
-    src/core/Time.cpp
     src/graphics/Render.cpp
-    src/graphics/SpriteAnimation.cpp
+    src/graphics/AnimatedSprite.cpp
+    src/graphics/Resources.cpp
+    src/graphics/SpriteSheet.cpp
+    src/graphics/TileMap2D.cpp
     src/graphics/text/Font.cpp
+    src/physics/Physics.cpp
+    src/ui/UI.cpp
 )
 
 foreach(lib engine_core engine_detail engine)
@@ -249,6 +260,7 @@ target_link_libraries(engine
     engine_detail
     freetype
     cass::json
+    cass::physics
     glfw
   PUBLIC
     engine_core
