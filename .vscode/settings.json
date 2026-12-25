@@ -1,0 +1,13 @@
+{
+    // clangd compila y reutiliza sus propios PCM en build/clang-debug/.cache/clangd/modules.
+    // Sin esta opción intenta cargar los PCM del build (generados con otro Clang) y falla.
+    "clangd.arguments": [
+        "--background-index",
+        "--clang-tidy",
+        "--completion-style=detailed",
+        "--header-insertion=iwyu",
+        "--experimental-modules-support"
+    ],
+    // Evita que el IntelliSense de la extensión de Microsoft muestre errores en paralelo.
+    "C_Cpp.intelliSenseEngine": "disabled"
+}

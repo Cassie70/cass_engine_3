@@ -1,8 +1,8 @@
 # Cass Engine 3
 
 Motor 2D sobre Vulkan 1.4 y GLFW, organizado con módulos de C++23. El código de
-juego entra por un único módulo, `cass.engine`, y declara sus recursos y
-sistemas como valores.
+juego importa explícitamente los módulos públicos que usa (no hay un módulo
+umbrella) y declara sus recursos y sistemas como valores.
 
 ![La demo con mapa, física, coati animado y UI declarativa](docs/screenshot.png)
 
@@ -10,7 +10,12 @@ sistemas como valores.
 
 ```cpp
 #include <chrono>
-import cass.engine;
+import cass.engine.graphics.animated_sprite;
+import cass.engine.graphics.render;
+import cass.engine.graphics.tilemap2d;
+import cass.engine.graphics.vulkan.texture;
+import cass.engine.physics;
+import cass.engine.ui;
 
 using namespace cass::engine;
 using namespace std::chrono_literals;
@@ -95,16 +100,23 @@ se ha añadido ninguna biblioteca de UI externa.
 ruta. Los valores que comparten imagen comparten también su recurso interno.
 No se llaman `Initialize`, `Shutdown` ni funciones globales de carga gráfica.
 
+`Font2D::systemDefault()` localiza y añade automáticamente la fuente de emojis
+de color del sistema. Para una fuente propia, se registra un fallback con
+`font.addFallback(Font2D{"ruta/al/emoji.ttf"})`; la UI lo usará al encontrar
+codepoints ausentes en la fuente principal.
+
 `AudioManager` se mantiene tal como estaba: canales tipados, `LoadSound`,
 `Play`, volumen, tono, bucle y espacialización. `Application` sigue siendo quien
 lo inicializa y lo cierra.
 
 ## Módulos y build
 
-El código de juego importa `cass.engine`. Las interfaces públicas viven en
-`engine/src`, agrupadas por física, gráficos, UI, audio y aplicación. Los
-detalles del renderer Vulkan y del backend físico no forman parte de la
-superficie pública.
+El código de juego importa explícitamente los módulos públicos que necesita,
+por ejemplo `cass.engine.graphics.tilemap2d`, `cass.engine.physics` o
+`cass.engine.ui`; no existe un módulo umbrella `cass.engine`. Las interfaces
+públicas viven en `engine/src`, agrupadas por física, gráficos, UI, audio y
+aplicación. Los detalles del renderer Vulkan y del backend físico no forman
+parte de la superficie pública.
 
 Requisitos: CMake 3.28+, Ninja, Clang con `clang-scan-deps` y Vulkan 1.4.
 
@@ -113,6 +125,22 @@ cmake --preset clang-debug
 cmake --build --preset clang-debug
 ctest --test-dir build/clang-debug --output-on-failure
 ```
+
+### clangd
+
+`clangd` lee `build/clang-debug/compile_commands.json`, la misma base que genera
+la configuración y compilación anteriores. Configura y compila el proyecto antes
+de abrirlo en el editor.
+
+El proyecto usa módulos C++23, así que en VS Code la extensión de clangd debe
+iniciarse con `--experimental-modules-support` (ya está indicado en
+`.vscode/settings.json`). Con esa opción clangd construye y guarda sus propios
+PCM en `build/clang-debug/.cache/clangd/modules`, independientes de los que
+genera el build. La primera apertura tarda más mientras crea esa caché; después
+se reutiliza y se regenera cuando cambian las interfaces.
+
+El clangd que use el editor debe ser compatible con los módulos; si se usa otro
+editor, hay que pasarle también `--experimental-modules-support`.
 
 La demo se ejecuta desde `build/clang-debug/app` para que encuentre `assets`.
 El benchmark de física se construye con el objetivo `physics_benchmark`; debe

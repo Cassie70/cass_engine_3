@@ -1,3 +1,4 @@
 CompileFlags:
-  CompilationDatabase: build/clangd
-  Add: [-std=c++23]
+  # Usa la misma base de compilación que `cmake --preset clang-debug`.
+  # CMake ya añade -std=c++23 a C++ y -std=c11/-std=c99 a C; no lo fuerces aquí.
+  CompilationDatabase: build/clang-debug

@@ -10,7 +10,24 @@
 #include <string>
 #include <variant>
 
-import cass.engine;
+import cass.engine.audio.audio_manager;
+import cass.engine.core.application;
+import cass.engine.core.geometry;
+import cass.engine.event.event;
+import cass.engine.graphics.animated_sprite;
+import cass.engine.graphics.camera2d;
+import cass.engine.graphics.render;
+import cass.engine.graphics.resources;
+import cass.engine.graphics.text.font;
+import cass.engine.graphics.tilemap2d;
+import cass.engine.graphics.types;
+import cass.engine.graphics.vulkan.texture;
+import cass.engine.input.key;
+import cass.engine.physics;
+import cass.engine.physics.types;
+import cass.engine.ui;
+import cass.engine.window.window;
+import cass.engine.window.window_properties;
 
 using namespace cass::engine;
 using namespace std::chrono_literals;
@@ -174,7 +191,7 @@ private:
     m_map.defineTile(WorldTile::Cactus, 5);
     m_map.defineAnimation(
       WorldTile::Foliage,
-      AnimationDesc{.frames = {0, 1, 2, 3}, .frameDuration = 140ms}
+      AnimationDesc{.frames = {1, 3}, .frameDuration = 140ms}
     );
 
     m_map.addLayer(WorldLayer::Ground, {.z = -20.0f});

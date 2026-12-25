@@ -37,12 +37,36 @@ Font2D Font2D::systemDefault() {
   for (const auto &candidate : candidates) {
     std::error_code error;
     if (std::filesystem::is_regular_file(candidate, error)) {
-      return Font2D(candidate);
+      Font2D font(candidate);
+      const std::filesystem::path emojiCandidates[] = {
+        "C:/Windows/Fonts/seguiemj.ttf",
+        "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+        "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+        "/System/Library/Fonts/Apple Color Emoji.ttc",
+      };
+      for (const auto &emojiCandidate : emojiCandidates) {
+        std::error_code emojiError;
+        if (std::filesystem::is_regular_file(emojiCandidate, emojiError)) {
+          try {
+            font.addFallback(Font2D(emojiCandidate));
+          } catch (const std::exception &) {
+            // Emoji support is optional; the main UI font is still usable.
+          }
+          break;
+        }
+      }
+      return font;
     }
   }
   throw std::runtime_error(
     "Font2D::systemDefault could not find a supported host UI font."
   );
+}
+
+void Font2D::addFallback(const Font2D &fallback) {
+  if (m_handle && fallback.m_handle) {
+    m_handle->addFallback(fallback.m_handle);
+  }
 }
 
 Font2D Font2D::fromAtlas(

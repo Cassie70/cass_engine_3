@@ -181,7 +181,6 @@ add_library(engine STATIC)
 target_sources(engine
   PUBLIC
     FILE_SET CXX_MODULES FILES
-      src/Engine.cppm
       src/audio/AudioManager.cppm
       src/core/Application.cppm
       src/core/Geometry.cppm

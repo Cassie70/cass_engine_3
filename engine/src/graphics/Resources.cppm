@@ -54,6 +54,10 @@ public:
     const std::filesystem::path &pngPath
   );
 
+  /// Adds a fallback for codepoints missing from this font, such as color
+  /// emojis. Fallbacks are shared with copies of this font.
+  void addFallback(const Font2D &fallback);
+
   [[nodiscard]] bool valid() const noexcept { return static_cast<bool>(m_handle); }
   [[nodiscard]] const FontHandle &handle() const noexcept { return m_handle; }
 

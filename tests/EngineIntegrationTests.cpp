@@ -5,7 +5,17 @@
 #include <span>
 #include <stdexcept>
 
-import cass.engine;
+import cass.engine.core.application;
+import cass.engine.core.geometry;
+import cass.engine.graphics.animated_sprite;
+import cass.engine.graphics.render;
+import cass.engine.graphics.resources;
+import cass.engine.graphics.text.font;
+import cass.engine.graphics.tilemap2d;
+import cass.engine.physics;
+import cass.engine.physics.types;
+import cass.engine.ui;
+import cass.engine.window.window_properties;
 
 using namespace cass::engine;
 using namespace std::chrono_literals;
@@ -116,7 +126,7 @@ private:
             .cornerRadius = 8.0f,
           },
           [&] {
-            UI::Text("Cass Engine 2D");
+            UI::Text("Cass Engine 2D 🚀");
             UI::Text("Physics: {} bodies", m_physics.bodyCount());
           }
         );
