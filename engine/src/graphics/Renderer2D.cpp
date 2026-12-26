@@ -51,7 +51,7 @@ Renderer2D::Renderer2D(
   m_textureRegistry = std::make_shared<TextureRegistry>(m_ctx);
 
   const uint8_t whitePixel[4] = {255, 255, 255, 255};
-  m_whiteTexture = Texture::CreateFromRGBA(
+  m_whiteTexture = VulkanTexture::CreateFromRGBA(
     m_ctx, m_textureRegistry, 1, 1, whitePixel, TextureFilter::Nearest,
     TextureWrap::ClampToEdge
   );
@@ -701,26 +701,28 @@ void Renderer2D::transitionSwapchainImage(
   cmd.pipelineBarrier2(depInfo);
 }
 
-TextureHandle Renderer2D::loadTexture(
+VulkanTextureHandle Renderer2D::loadTexture(
   const std::filesystem::path &path, TextureFilter filter, TextureWrap wrap
 ) {
-  return Texture::LoadFromFile(m_ctx, m_textureRegistry, path, filter, wrap);
+  return VulkanTexture::LoadFromFile(
+    m_ctx, m_textureRegistry, path, filter, wrap
+  );
 }
 
-TextureHandle Renderer2D::createTexture(
+VulkanTextureHandle Renderer2D::createTexture(
   uint32_t width, uint32_t height, const void *rgbaPixels, TextureFilter filter,
   TextureWrap wrap
 ) {
-  return Texture::CreateFromRGBA(
+  return VulkanTexture::CreateFromRGBA(
     m_ctx, m_textureRegistry, width, height, rgbaPixels, filter, wrap
   );
 }
 
-TextureHandle Renderer2D::createEmptyTexture(
+VulkanTextureHandle Renderer2D::createEmptyTexture(
   uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
   TextureFormat format
 ) {
-  return Texture::CreateEmpty(
+  return VulkanTexture::CreateEmpty(
     m_ctx, m_textureRegistry, width, height, filter, wrap, format
   );
 }

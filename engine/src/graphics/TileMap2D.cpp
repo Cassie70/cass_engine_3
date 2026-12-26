@@ -103,7 +103,7 @@ struct TileMap2D::Impl {
     std::vector<Visual> visuals;
   };
 
-  TextureHandle texture;
+  VulkanTextureHandle texture;
   std::unordered_map<ObjectKey, std::uint64_t, ObjectKeyHash> recordIds;
   std::vector<Record> records{Record{}};
   std::vector<Layer> layers;
@@ -120,7 +120,7 @@ struct TileMap2D::Impl {
       return found->second;
     }
     SpriteSheetLayout layout = SpriteSheetLayout::Create(
-      texture->getWidth(), texture->getHeight(),
+      texture->width(), texture->height(),
       SpriteSheetGrid{
         .frameWidth = sourceCell,
         .frameHeight = sourceCell,
@@ -195,8 +195,9 @@ TileMap2D::TileMap2D(
     );
   }
   m_impl->tileSize = tileSize;
-  Texture2D texture(texturePath, options.texture);
-  m_impl->texture = texture.handle();
+  m_impl->texture = detail::activeRenderer().loadTexture(
+    texturePath, options.texture.filter, options.texture.wrap
+  );
   m_impl->marginX = options.marginX;
   m_impl->marginY = options.marginY;
   m_impl->spacingX = options.spacingX;
@@ -208,7 +209,7 @@ TileMap2D::TileMap2D(
   }
   m_impl->defaultSourceCell = static_cast<float>(sourceCell);
   const SpriteSheetLayout layout = SpriteSheetLayout::Create(
-    m_impl->texture->getWidth(), m_impl->texture->getHeight(),
+    m_impl->texture->width(), m_impl->texture->height(),
     SpriteSheetGrid{
       .frameWidth = sourceCell,
       .frameHeight = sourceCell,

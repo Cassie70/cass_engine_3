@@ -5,8 +5,8 @@ module;
 export module cass.engine.graphics.drawables;
 
 export import cass.engine.graphics.text.font;
+export import cass.engine.graphics.texture;
 export import cass.engine.graphics.types;
-export import cass.engine.graphics.vulkan.texture;
 
 export namespace cass::engine {
 

@@ -20,7 +20,6 @@ import cass.engine.graphics.resources;
 import cass.engine.graphics.text.font;
 import cass.engine.graphics.tilemap2d;
 import cass.engine.graphics.types;
-import cass.engine.graphics.vulkan.texture;
 import cass.engine.input.key;
 import cass.engine.physics;
 import cass.engine.physics.types;
@@ -386,7 +385,7 @@ private:
         UI::Column(
           ContainerOptions{
             .padding = 16.0f,
-            .gap = 5.0f,
+            .gap = 0.0f,
             .background = 0x121724E0,
             .borderColor = 0x5B7CFAFF,
             .borderWidth = 2.0f,
@@ -439,11 +438,7 @@ private:
 int main() {
   try {
     App app(
-      WindowProperties{
-        .width = 1280,
-        .height = 720,
-        .title = "Cass Engine 2D",
-      }
+      WindowProperties{.width = 1280, .height = 720, .title = "Cass Engine 2D"}
     );
     app.run();
   } catch (const std::exception &error) {

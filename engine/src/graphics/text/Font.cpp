@@ -65,7 +65,7 @@ struct GlyphInfo {
   float planeTop = 0.0f;
 
   UVRect uv{};
-  TextureHandle atlasTexture;
+  VulkanTextureHandle atlasTexture;
   float pxRange = 6.0f;
 };
 
@@ -143,7 +143,7 @@ bool isIgnoredControlOrSelector(uint32_t cp) {
 
 struct Font::State {
   struct AtlasPage {
-    TextureHandle texture;
+    VulkanTextureHandle texture;
     uint32_t width = 1024;
     uint32_t height = 1024;
     uint32_t cursorX = 1;
@@ -185,7 +185,7 @@ struct Font::State {
   bool packIntoPages(
     std::vector<AtlasPage> &pages, TextureFilter filter, TextureFormat format,
     uint32_t w, uint32_t h, const std::vector<uint8_t> &pixels,
-    TextureHandle &outTex, UVRect &outUv
+    VulkanTextureHandle &outTex, UVRect &outUv
   ) {
     constexpr uint32_t kPageSize = 1024;
     constexpr uint32_t kPad = 1;
@@ -737,7 +737,7 @@ Font Font::fromAtlas(
 
   const cass::Json &root = *parsed;
   auto state = std::make_shared<State>();
-  TextureHandle atlasTex =
+  VulkanTextureHandle atlasTex =
     detail::activeRenderer().loadTexture(pngPath, TextureFilter::Linear);
 
   const auto &atlas = root["atlas"];

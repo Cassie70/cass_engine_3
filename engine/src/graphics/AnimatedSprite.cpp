@@ -140,7 +140,7 @@ namespace {
     return static_cast<std::uint32_t>(value);
   };
   return SpriteSheetLayout::Create(
-    texture->getWidth(), texture->getHeight(),
+    texture->width(), texture->height(),
     SpriteSheetGrid{
       .frameWidth = toU32(options.frame.x, "frame width"),
       .frameHeight = toU32(options.frame.y, "frame height"),

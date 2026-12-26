@@ -14,7 +14,6 @@ export module cass.engine.graphics.animated_sprite;
 
 export import cass.engine.graphics.resources;
 export import cass.engine.graphics.spritesheet;
-export import cass.engine.graphics.vulkan.texture;
 
 export namespace cass::engine {
 

@@ -111,8 +111,8 @@ add_dependencies(copy_shaders compile_shaders)
 # The engine is a C++ modules library split in three static libraries so that
 # the public/private boundary is enforced by the build, not by convention:
 #
-#   engine_core    value types, window, input, events, textures, Vulkan context
-#   engine_detail  renderer, swapchain, audio backends, MSDF generator
+#   engine_core    value types, window, input and events
+#   engine_detail  Vulkan, renderer, swapchain, audio backends, MSDF generator
 #   engine         the game-facing API (Render, Application, Font, Audio, ...)
 #
 # `engine_detail` is linked into `engine` PRIVATE, so its module directories are
@@ -123,7 +123,7 @@ add_dependencies(copy_shaders compile_shaders)
 #
 # There is intentionally no umbrella module: a game imports exactly the modules
 # it uses (`cass.engine.graphics.render`, `cass.engine.core.application`, ...),
-# and each public module re-exports only the value types of its own API surface.
+# and each public module re-exports only the types in its API surface.
 # ---------------------------------------------------------------------------
 
 # --- engine_core -----------------------------------------------------------
@@ -138,11 +138,8 @@ target_sources(engine_core
       src/event/KeyEvent.cppm
       src/event/MouseEvent.cppm
       src/graphics/Camera2D.cppm
+      src/graphics/Texture.cppm
       src/graphics/Types.cppm
-      src/graphics/vulkan/GpuBuffer.cppm
-      src/graphics/vulkan/Texture.cppm
-      src/graphics/vulkan/TextureRegistry.cppm
-      src/graphics/vulkan/VulkanContext.cppm
       src/input/Gamepad.cppm
       src/input/Key.cppm
       src/input/Mouse.cppm
@@ -152,10 +149,6 @@ target_sources(engine_core
 
 target_sources(engine_core
   PRIVATE
-    src/graphics/vulkan/GpuBuffer.cpp
-    src/graphics/vulkan/Texture.cpp
-    src/graphics/vulkan/TextureRegistry.cpp
-    src/graphics/vulkan/VulkanContext.cpp
     src/window/Window.cpp
 )
 
@@ -170,7 +163,11 @@ target_sources(engine_detail
       src/graphics/Renderer2D.cppm
       src/graphics/detail/ActiveRenderer.cppm
       src/graphics/text/detail/MsdfGenerator.cppm
+      src/graphics/vulkan/GpuBuffer.cppm
       src/graphics/vulkan/Swapchain.cppm
+      src/graphics/vulkan/Texture.cppm
+      src/graphics/vulkan/TextureRegistry.cppm
+      src/graphics/vulkan/VulkanContext.cppm
 )
 
 target_sources(engine_detail
@@ -180,7 +177,11 @@ target_sources(engine_detail
     src/graphics/Renderer2D.cpp
     src/graphics/detail/ActiveRenderer.cpp
     src/graphics/text/detail/MsdfGenerator.cpp
+    src/graphics/vulkan/GpuBuffer.cpp
     src/graphics/vulkan/Swapchain.cpp
+    src/graphics/vulkan/Texture.cpp
+    src/graphics/vulkan/TextureRegistry.cpp
+    src/graphics/vulkan/VulkanContext.cpp
     dependencies/miniaudio/miniaudio.c
 )
 
@@ -245,13 +246,12 @@ target_compile_definitions(
   engine_detail PRIVATE "CASS_SHADER_DIRECTORY=\"${SHADER_OUTPUT_DIR}\""
 )
 
-# The texture layer is public and its Vulkan members are private, so consumers
-# only need the Vulkan package when they link, not when they import.
+# Vulkan, FreeType, MSDFGen and GLFW are implementation dependencies. Static
+# library link requirements still reach the final executable without adding
+# their headers or module files to the game-facing interface.
 target_link_libraries(engine_core
   PRIVATE
     glfw
-  PUBLIC
-    Vulkan::Vulkan
 )
 
 target_link_libraries(engine_detail
@@ -259,6 +259,7 @@ target_link_libraries(engine_detail
     freetype
     glfw
     msdfgen::msdfgen-core
+    Vulkan::Vulkan
   PUBLIC
     engine_core
 )
@@ -271,8 +272,6 @@ target_link_libraries(engine
     freetype
     cass::json
     cass::physics
-    glfw
   PUBLIC
     engine_core
-    Vulkan::Vulkan
 )

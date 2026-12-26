@@ -41,7 +41,7 @@ uint32_t formatBytesPerPixel(TextureFormat format) {
 
 } // namespace
 
-Texture::Texture(
+VulkanTexture::VulkanTexture(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
   uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
   TextureFormat format
@@ -104,7 +104,7 @@ Texture::Texture(
   m_bindlessIndex = registry->registerTexture(*m_imageView, *m_sampler);
 }
 
-Texture::~Texture() {
+VulkanTexture::~VulkanTexture() {
   if (m_ctx.isDeferredDeletionActive()) {
     struct RetiredTexture {
       std::weak_ptr<TextureRegistry> registry;
@@ -145,7 +145,7 @@ Texture::~Texture() {
   }
 }
 
-std::shared_ptr<Texture> Texture::LoadFromFile(
+std::shared_ptr<VulkanTexture> VulkanTexture::LoadFromFile(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
   const std::filesystem::path &path, TextureFilter filter, TextureWrap wrap
 ) {
@@ -175,13 +175,13 @@ std::shared_ptr<Texture> Texture::LoadFromFile(
   }
 }
 
-std::shared_ptr<Texture> Texture::CreateFromRGBA(
+std::shared_ptr<VulkanTexture> VulkanTexture::CreateFromRGBA(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
   uint32_t width, uint32_t height, const void *rgbaPixels, TextureFilter filter,
   TextureWrap wrap
 ) {
-  auto tex = std::shared_ptr<Texture>(
-    new Texture(ctx, registry, width, height, filter, wrap)
+  auto tex = std::shared_ptr<VulkanTexture>(
+    new VulkanTexture(ctx, registry, width, height, filter, wrap)
   );
 
   vk::DeviceSize byteSize = static_cast<vk::DeviceSize>(width) * height * 4;
@@ -213,13 +213,13 @@ std::shared_ptr<Texture> Texture::CreateFromRGBA(
   return tex;
 }
 
-std::shared_ptr<Texture> Texture::CreateEmpty(
+std::shared_ptr<VulkanTexture> VulkanTexture::CreateEmpty(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
   uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
   TextureFormat format
 ) {
-  auto tex = std::shared_ptr<Texture>(
-    new Texture(ctx, registry, width, height, filter, wrap, format)
+  auto tex = std::shared_ptr<VulkanTexture>(
+    new VulkanTexture(ctx, registry, width, height, filter, wrap, format)
   );
 
   ctx.immediateSubmit([&](vk::raii::CommandBuffer &cmd) {
@@ -240,7 +240,7 @@ std::shared_ptr<Texture> Texture::CreateEmpty(
   return tex;
 }
 
-void Texture::updateRegion(
+void VulkanTexture::updateRegion(
   uint32_t x, uint32_t y, uint32_t width, uint32_t height, const void *pixels
 ) {
   if (width == 0 || height == 0 || pixels == nullptr) {
@@ -279,7 +279,7 @@ void Texture::updateRegion(
   });
 }
 
-void Texture::transitionLayout(
+void VulkanTexture::transitionLayout(
   vk::raii::CommandBuffer &cmd, vk::ImageLayout oldLayout,
   vk::ImageLayout newLayout
 ) {

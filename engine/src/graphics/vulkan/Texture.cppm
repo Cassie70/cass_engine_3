@@ -7,40 +7,38 @@ module;
 
 export module cass.engine.graphics.vulkan.texture;
 
-export import cass.engine.graphics.types;
+export import cass.engine.graphics.texture;
 export import cass.engine.graphics.vulkan.texture_registry;
 export import cass.engine.graphics.vulkan.vulkan_context;
 
 export namespace cass::engine {
 
-enum class TextureFilter { Linear, Nearest };
-enum class TextureWrap { ClampToEdge, Repeat };
 enum class TextureFormat { RGBA8, R8 };
 
-class Texture {
+class VulkanTexture final : public TextureResource {
 public:
-  ~Texture();
+  ~VulkanTexture();
 
-  Texture(const Texture &) = delete;
-  Texture &operator=(const Texture &) = delete;
-  Texture(Texture &&) = delete;
-  Texture &operator=(Texture &&) = delete;
+  VulkanTexture(const VulkanTexture &) = delete;
+  VulkanTexture &operator=(const VulkanTexture &) = delete;
+  VulkanTexture(VulkanTexture &&) = delete;
+  VulkanTexture &operator=(VulkanTexture &&) = delete;
 
-  static std::shared_ptr<Texture> LoadFromFile(
+  static std::shared_ptr<VulkanTexture> LoadFromFile(
     const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
     const std::filesystem::path &path,
     TextureFilter filter = TextureFilter::Linear,
     TextureWrap wrap = TextureWrap::ClampToEdge
   );
 
-  static std::shared_ptr<Texture> CreateFromRGBA(
+  static std::shared_ptr<VulkanTexture> CreateFromRGBA(
     const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
     uint32_t width, uint32_t height, const void *rgbaPixels,
     TextureFilter filter = TextureFilter::Linear,
     TextureWrap wrap = TextureWrap::ClampToEdge
   );
 
-  static std::shared_ptr<Texture> CreateEmpty(
+  static std::shared_ptr<VulkanTexture> CreateEmpty(
     const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
     uint32_t width, uint32_t height,
     TextureFilter filter = TextureFilter::Linear,
@@ -55,12 +53,18 @@ public:
   uint32_t getBindlessIndex() const { return m_bindlessIndex; }
   uint32_t getWidth() const { return m_width; }
   uint32_t getHeight() const { return m_height; }
+  [[nodiscard]] std::uint32_t width() const noexcept override {
+    return m_width;
+  }
+  [[nodiscard]] std::uint32_t height() const noexcept override {
+    return m_height;
+  }
   Vec2 getSize() const {
     return {static_cast<float>(m_width), static_cast<float>(m_height)};
   }
 
 private:
-  Texture(
+  VulkanTexture(
     const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
     uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
     TextureFormat format = TextureFormat::RGBA8
@@ -84,11 +88,6 @@ private:
   );
 };
 
-/// Reference-counted GPU texture.
-///
-/// The handle keeps the texture alive but not the device that owns it: a
-/// `TextureHandle` must not outlive the `Application` it came from, because
-/// destroying it afterwards would touch Vulkan objects from a dead context.
-using TextureHandle = std::shared_ptr<Texture>;
+using VulkanTextureHandle = std::shared_ptr<VulkanTexture>;
 
 } // namespace cass::engine

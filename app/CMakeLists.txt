@@ -1,6 +1,6 @@
-add_executable(app main.cpp)
+add_executable(app hola.cpp)
 
-target_link_libraries(app PRIVATE engine cass::physics)
+target_link_libraries(app PRIVATE engine)
 add_dependencies(app copy_shaders)
 
 file(GLOB_RECURSE APP_ASSETS CONFIGURE_DEPENDS

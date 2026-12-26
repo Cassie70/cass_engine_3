@@ -69,17 +69,17 @@ public:
 
   void submitInstance(const DrawInstanceData &data, float layer = 0.0f);
 
-  TextureHandle loadTexture(
+  VulkanTextureHandle loadTexture(
     const std::filesystem::path &path,
     TextureFilter filter = TextureFilter::Linear,
     TextureWrap wrap = TextureWrap::ClampToEdge
   );
-  TextureHandle createTexture(
+  VulkanTextureHandle createTexture(
     uint32_t width, uint32_t height, const void *rgbaPixels,
     TextureFilter filter = TextureFilter::Linear,
     TextureWrap wrap = TextureWrap::ClampToEdge
   );
-  TextureHandle createEmptyTexture(
+  VulkanTextureHandle createEmptyTexture(
     uint32_t width, uint32_t height,
     TextureFilter filter = TextureFilter::Linear,
     TextureWrap wrap = TextureWrap::ClampToEdge,
@@ -90,7 +90,7 @@ public:
   const std::shared_ptr<TextureRegistry> &getTextureRegistry() const {
     return m_textureRegistry;
   }
-  TextureHandle getWhiteTexture() const { return m_whiteTexture; }
+  VulkanTextureHandle getWhiteTexture() const { return m_whiteTexture; }
   RenderStats getStats() const { return m_lastFrameStats; }
   Vec2 getViewportSize() const;
 
@@ -124,7 +124,7 @@ private:
   Window &m_window;
 
   std::shared_ptr<TextureRegistry> m_textureRegistry;
-  TextureHandle m_whiteTexture;
+  VulkanTextureHandle m_whiteTexture;
 
   vk::raii::DescriptorSetLayout m_instanceSetLayout = nullptr;
   vk::raii::DescriptorPool m_instancePool = nullptr;

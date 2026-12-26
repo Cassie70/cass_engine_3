@@ -5,8 +5,8 @@ module;
 
 export module cass.engine.graphics.spritesheet;
 
+export import cass.engine.graphics.texture;
 export import cass.engine.graphics.types;
-export import cass.engine.graphics.vulkan.texture;
 
 export namespace cass::engine {
 
@@ -181,7 +181,7 @@ private:
       );
     }
     return SpriteSheetLayout::Create(
-      texture->getWidth(), texture->getHeight(), grid
+      texture->width(), texture->height(), grid
     );
   }
 

@@ -290,8 +290,10 @@ void VulkanContext::setupDebugMessenger() {
 void VulkanContext::createSurface(Window &window) {
   VkSurfaceKHR rawSurface = VK_NULL_HANDLE;
   if (
-    glfwCreateWindowSurface(*m_instance, window.window, nullptr, &rawSurface) !=
-    VK_SUCCESS
+    glfwCreateWindowSurface(
+      *m_instance, static_cast<GLFWwindow *>(window.nativeHandle()), nullptr,
+      &rawSurface
+    ) != VK_SUCCESS
   ) {
     throw std::runtime_error("Failed to create window surface.");
   }

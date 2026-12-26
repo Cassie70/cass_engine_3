@@ -2,6 +2,7 @@ module;
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -177,10 +178,17 @@ void Render::Sprite(const SpriteProperties &properties) {
   auto &r = activeRenderer();
   TextureHandle texture =
     properties.texture ? properties.texture : r.getWhiteTexture();
+  const auto vulkanTexture =
+    std::dynamic_pointer_cast<VulkanTexture>(texture);
+  if (!vulkanTexture) {
+    throw std::invalid_argument(
+      "Render::Sprite requires an engine-managed texture resource."
+    );
+  }
 
   Vec2 size = properties.size;
   if (size.x <= 0.0f && size.y <= 0.0f) {
-    Vec2 texSize = texture->getSize();
+    Vec2 texSize = texture->size();
     size.x = texSize.x * std::abs(properties.uv.u1 - properties.uv.u0);
     size.y = texSize.y * std::abs(properties.uv.v1 - properties.uv.v0);
   }
@@ -199,7 +207,7 @@ void Render::Sprite(const SpriteProperties &properties) {
   instance.pivot = properties.pivot;
   instance.rotation = properties.rotation;
   instance.cornerRadius = properties.cornerRadius;
-  instance.textureIndex = texture->getBindlessIndex();
+  instance.textureIndex = vulkanTexture->getBindlessIndex();
   instance.mode = static_cast<uint32_t>(RenderMode::Sprite);
   r.submitInstance(instance, properties.layer);
 }

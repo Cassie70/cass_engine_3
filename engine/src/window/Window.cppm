@@ -1,9 +1,5 @@
 module;
-#ifndef GLFW_INCLUDE_NONE
-#define GLFW_INCLUDE_NONE
-#endif
-#define GLFW_INCLUDE_VULKAN
-#include <GLFW/glfw3.h>
+struct GLFWwindow;
 #include <array>
 #include <cstdint>
 #include <functional>
@@ -20,6 +16,7 @@ export import cass.engine.window.window_properties;
 export namespace cass::engine {
 class Window {
 private:
+  GLFWwindow *window = nullptr;
   WindowProperties m_properties;
   bool m_framebufferResized = false;
   std::function<void(const Event &)> m_eventCallback;
@@ -50,7 +47,7 @@ private:
 public:
   Window(const WindowProperties &properties);
   ~Window();
-  GLFWwindow *window = nullptr;
+  [[nodiscard]] void *nativeHandle() const noexcept { return window; }
   void update();
   void setEventCallback(std::function<void(const Event &)> callback);
   bool shouldClose() const;

@@ -7,7 +7,6 @@ module;
 export module cass.engine.graphics.text.font;
 
 export import cass.engine.graphics.types;
-export import cass.engine.graphics.vulkan.texture;
 
 export namespace cass::engine {
 
