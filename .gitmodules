@@ -10,3 +10,6 @@
 [submodule "engine/dependencies/cass/physics"]
 	path = engine/dependencies/cass/physics
 	url = https://github.com/Cassie70/cass_physics.git
+[submodule "engine/dependencies/msdfgen"]
+	path = engine/dependencies/msdfgen
+	url = https://github.com/Chlumsky/msdfgen.git
