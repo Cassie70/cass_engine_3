@@ -30,16 +30,28 @@ vk::SamplerAddressMode toVkWrap(TextureWrap wrap) {
                                      : vk::SamplerAddressMode::eClampToEdge;
 }
 
+vk::Format toVkFormat(TextureFormat format) {
+  return format == TextureFormat::R8 ? vk::Format::eR8Unorm
+                                     : vk::Format::eR8G8B8A8Unorm;
+}
+
+uint32_t formatBytesPerPixel(TextureFormat format) {
+  return format == TextureFormat::R8 ? 1u : 4u;
+}
+
 } // namespace
 
 Texture::Texture(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
-  uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap
+  uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
+  TextureFormat format
 )
-    : m_ctx(ctx), m_registry(registry), m_width(width), m_height(height) {
+    : m_ctx(ctx), m_registry(registry), m_width(width), m_height(height),
+      m_bytesPerPixel(formatBytesPerPixel(format)) {
+  const vk::Format vkFormat = toVkFormat(format);
   vk::ImageCreateInfo imageInfo{
     .imageType = vk::ImageType::e2D,
-    .format = vk::Format::eR8G8B8A8Unorm,
+    .format = vkFormat,
     .extent = {width, height, 1},
     .mipLevels = 1,
     .arrayLayers = 1,
@@ -66,7 +78,7 @@ Texture::Texture(
   vk::ImageViewCreateInfo viewInfo{
     .image = *m_image,
     .viewType = vk::ImageViewType::e2D,
-    .format = vk::Format::eR8G8B8A8Unorm,
+    .format = vkFormat,
     .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
   };
   m_imageView = vk::raii::ImageView(m_ctx.getDevice(), viewInfo);
@@ -93,6 +105,40 @@ Texture::Texture(
 }
 
 Texture::~Texture() {
+  if (m_ctx.isDeferredDeletionActive()) {
+    struct RetiredTexture {
+      std::weak_ptr<TextureRegistry> registry;
+      uint32_t bindlessIndex = 0;
+      vk::raii::Sampler sampler = nullptr;
+      vk::raii::ImageView imageView = nullptr;
+      vk::raii::Image image = nullptr;
+      vk::raii::DeviceMemory memory = nullptr;
+
+      RetiredTexture() = default;
+      RetiredTexture(RetiredTexture &&) = default;
+      RetiredTexture &operator=(RetiredTexture &&) = default;
+      RetiredTexture(const RetiredTexture &) = delete;
+      RetiredTexture &operator=(const RetiredTexture &) = delete;
+
+      ~RetiredTexture() {
+        if (auto reg = registry.lock()) {
+          reg->unregisterTexture(bindlessIndex);
+        }
+      }
+    };
+    auto retired = std::make_shared<RetiredTexture>();
+    retired->registry = std::move(m_registry);
+    retired->bindlessIndex = m_bindlessIndex;
+    retired->sampler = std::move(m_sampler);
+    retired->imageView = std::move(m_imageView);
+    retired->image = std::move(m_image);
+    retired->memory = std::move(m_memory);
+    m_ctx.deferDeletion([retired = std::move(retired)]() mutable {
+      retired.reset();
+    });
+    return;
+  }
+
   m_ctx.waitIdle();
   if (auto reg = m_registry.lock()) {
     reg->unregisterTexture(m_bindlessIndex);
@@ -139,12 +185,7 @@ std::shared_ptr<Texture> Texture::CreateFromRGBA(
   );
 
   vk::DeviceSize byteSize = static_cast<vk::DeviceSize>(width) * height * 4;
-  GpuBuffer staging(
-    ctx, byteSize, vk::BufferUsageFlagBits::eTransferSrc,
-    vk::MemoryPropertyFlagBits::eHostVisible |
-      vk::MemoryPropertyFlagBits::eHostCoherent
-  );
-  staging.write(rgbaPixels, byteSize);
+  vk::Buffer staging = ctx.uploadToStaging(rgbaPixels, byteSize);
 
   ctx.immediateSubmit([&](vk::raii::CommandBuffer &cmd) {
     tex->transitionLayout(
@@ -160,8 +201,7 @@ std::shared_ptr<Texture> Texture::CreateFromRGBA(
       .imageExtent = {width, height, 1},
     };
     cmd.copyBufferToImage(
-      staging.getBuffer(), *tex->m_image, vk::ImageLayout::eTransferDstOptimal,
-      region
+      staging, *tex->m_image, vk::ImageLayout::eTransferDstOptimal, region
     );
 
     tex->transitionLayout(
@@ -175,33 +215,21 @@ std::shared_ptr<Texture> Texture::CreateFromRGBA(
 
 std::shared_ptr<Texture> Texture::CreateEmpty(
   const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
-  uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap
+  uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
+  TextureFormat format
 ) {
   auto tex = std::shared_ptr<Texture>(
-    new Texture(ctx, registry, width, height, filter, wrap)
+    new Texture(ctx, registry, width, height, filter, wrap, format)
   );
-
-  std::vector<uint8_t> zeros(static_cast<size_t>(width) * height * 4, 0);
-  vk::DeviceSize byteSize = zeros.size();
-  GpuBuffer staging(
-    ctx, byteSize, vk::BufferUsageFlagBits::eTransferSrc,
-    vk::MemoryPropertyFlagBits::eHostVisible |
-      vk::MemoryPropertyFlagBits::eHostCoherent
-  );
-  staging.write(zeros.data(), byteSize);
 
   ctx.immediateSubmit([&](vk::raii::CommandBuffer &cmd) {
     tex->transitionLayout(
       cmd, vk::ImageLayout::eUndefined, vk::ImageLayout::eTransferDstOptimal
     );
-    vk::BufferImageCopy region{
-      .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
-      .imageOffset = {0, 0, 0},
-      .imageExtent = {width, height, 1},
-    };
-    cmd.copyBufferToImage(
-      staging.getBuffer(), *tex->m_image, vk::ImageLayout::eTransferDstOptimal,
-      region
+    vk::ClearColorValue clearZero{std::array<float, 4>{0.0f, 0.0f, 0.0f, 0.0f}};
+    vk::ImageSubresourceRange range{vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1};
+    cmd.clearColorImage(
+      *tex->m_image, vk::ImageLayout::eTransferDstOptimal, clearZero, range
     );
     tex->transitionLayout(
       cmd, vk::ImageLayout::eTransferDstOptimal,
@@ -213,23 +241,18 @@ std::shared_ptr<Texture> Texture::CreateEmpty(
 }
 
 void Texture::updateRegion(
-  uint32_t x, uint32_t y, uint32_t width, uint32_t height,
-  const void *rgbaPixels
+  uint32_t x, uint32_t y, uint32_t width, uint32_t height, const void *pixels
 ) {
-  if (width == 0 || height == 0 || rgbaPixels == nullptr) {
+  if (width == 0 || height == 0 || pixels == nullptr) {
     return;
   }
   if (x + width > m_width || y + height > m_height) {
     throw std::out_of_range("Texture::updateRegion out of bounds.");
   }
 
-  vk::DeviceSize byteSize = static_cast<vk::DeviceSize>(width) * height * 4;
-  GpuBuffer staging(
-    m_ctx, byteSize, vk::BufferUsageFlagBits::eTransferSrc,
-    vk::MemoryPropertyFlagBits::eHostVisible |
-      vk::MemoryPropertyFlagBits::eHostCoherent
-  );
-  staging.write(rgbaPixels, byteSize);
+  vk::DeviceSize byteSize =
+    static_cast<vk::DeviceSize>(width) * height * m_bytesPerPixel;
+  vk::Buffer staging = m_ctx.uploadToStaging(pixels, byteSize);
 
   m_ctx.immediateSubmit([&](vk::raii::CommandBuffer &cmd) {
     transitionLayout(
@@ -246,8 +269,7 @@ void Texture::updateRegion(
       .imageExtent = {width, height, 1},
     };
     cmd.copyBufferToImage(
-      staging.getBuffer(), *m_image, vk::ImageLayout::eTransferDstOptimal,
-      region
+      staging, *m_image, vk::ImageLayout::eTransferDstOptimal, region
     );
 
     transitionLayout(

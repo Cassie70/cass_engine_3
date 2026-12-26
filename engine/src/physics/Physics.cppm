@@ -109,6 +109,8 @@ public:
   /// Returns render-world snapshots of every body in slot order. Intended for
   /// diagnostics; simulation code should keep using `step` and body queries.
   [[nodiscard]] std::vector<PhysicsBodyView> views() const;
+  /// Reuses `out` to avoid per-frame allocations in diagnostics/debug draw.
+  void views(std::vector<PhysicsBodyView> &out) const;
 
   void setPosition(BodyHandle handle, Vec2 position);
   void setRotation(BodyHandle handle, float rotation);

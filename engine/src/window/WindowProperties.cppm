@@ -9,5 +9,6 @@ struct WindowProperties {
   int height = 720;
   std::string title = "Cass Engine";
   bool resizable = true;
+  float maxDeltaTime = 0.1f;
 };
 } // namespace cass::engine

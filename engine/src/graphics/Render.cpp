@@ -273,7 +273,9 @@ void Render::PhysicsDebug(
   const PhysicsWorld2D &world, const PhysicsDebugDraw &options
 ) {
   requireFrame("Render::PhysicsDebug");
-  for (const PhysicsBodyView &body : world.views()) {
+  static thread_local std::vector<PhysicsBodyView> debugViews;
+  world.views(debugViews);
+  for (const PhysicsBodyView &body : debugViews) {
     const PhysicsView &view = body.view;
     const uint32_t border =
       body.type == BodyType::Static

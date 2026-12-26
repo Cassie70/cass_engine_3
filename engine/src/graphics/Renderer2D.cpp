@@ -59,9 +59,14 @@ Renderer2D::Renderer2D(
   createPipeline();
   createFrameResources();
   createRenderFinishedSemaphores();
+  m_ctx.setDeferredDeletionActive(true);
 }
 
-Renderer2D::~Renderer2D() { m_ctx.waitIdle(); }
+Renderer2D::~Renderer2D() {
+  m_ctx.setDeferredDeletionActive(false);
+  m_ctx.waitIdle();
+  m_ctx.flushAllDeferredDeletions();
+}
 
 Vec2 Renderer2D::getViewportSize() const {
   auto ext = m_swapchain.getExtent();
@@ -300,7 +305,7 @@ vk::Rect2D Renderer2D::currentScissor() const {
 
 void Renderer2D::beginFrame() {
   m_submitted.clear();
-  m_packedInstances.clear();
+  m_sortKeys.clear();
   m_batches.clear();
   m_clipStack.clear();
 
@@ -426,12 +431,10 @@ void Renderer2D::submitInstance(const DrawInstanceData &data, float layer) {
   batch.lastLayer = layer;
   batch.count += 1;
 
-  m_submitted.push_back(
-    SubmittedInstance{
-      .data = data,
-      .layer = layer,
-      .order = static_cast<uint32_t>(m_submitted.size()),
-    }
+  const uint32_t idx = static_cast<uint32_t>(m_submitted.size());
+  m_submitted.push_back(data);
+  m_sortKeys.push_back(
+    InstanceSortKey{.layer = layer, .order = idx, .dataIndex = idx}
   );
 }
 
@@ -467,6 +470,8 @@ void Renderer2D::endFrameAndPresent() {
   if (fenceRes != vk::Result::eSuccess) {
     throw std::runtime_error("Failed waiting for frame fence.");
   }
+  m_ctx.setCurrentFrameSlot(m_currentFrame);
+  m_ctx.flushDeferredDeletions(m_currentFrame);
 
   if (!m_swapchain.getHandle()) {
     handleSwapchainResize();
@@ -496,39 +501,38 @@ void Renderer2D::endFrameAndPresent() {
     return;
   }
 
-  // Sort batches where out-of-order layers were submitted and pack instances
-  m_packedInstances.resize(m_submitted.size());
-  for (const auto &batch : m_batches) {
-    if (batch.count == 0) {
-      continue;
-    }
-    auto beginIt = m_submitted.begin() + batch.startIndex;
-    auto endIt = beginIt + batch.count;
-    if (batch.needsSort) {
+  // Sort compact 12-byte keys where needed and write directly into the mapped
+  // frame SSBO to avoid intermediate packing copies.
+  const uint32_t totalInstances = static_cast<uint32_t>(m_submitted.size());
+  if (totalInstances > 0) {
+    ensureFrameBufferCapacity(frame, totalInstances);
+    auto *dst = static_cast<DrawInstanceData *>(frame.instanceBuffer.map());
+    for (const auto &batch : m_batches) {
+      if (batch.count == 0) {
+        continue;
+      }
+      if (!batch.needsSort) {
+        std::memcpy(
+          dst + batch.startIndex, m_submitted.data() + batch.startIndex,
+          static_cast<size_t>(batch.count) * sizeof(DrawInstanceData)
+        );
+        continue;
+      }
+      auto beginIt = m_sortKeys.begin() + batch.startIndex;
+      auto endIt = beginIt + batch.count;
       std::sort(
         beginIt, endIt,
-        [](const SubmittedInstance &a, const SubmittedInstance &b) {
+        [](const InstanceSortKey &a, const InstanceSortKey &b) {
           if (a.layer != b.layer) {
             return a.layer < b.layer;
           }
           return a.order < b.order;
         }
       );
+      for (uint32_t i = 0; i < batch.count; ++i) {
+        dst[batch.startIndex + i] = m_submitted[beginIt[i].dataIndex];
+      }
     }
-    for (uint32_t i = 0; i < batch.count; ++i) {
-      m_packedInstances[batch.startIndex + i] =
-        m_submitted[batch.startIndex + i].data;
-    }
-  }
-
-  const uint32_t totalInstances =
-    static_cast<uint32_t>(m_packedInstances.size());
-  if (totalInstances > 0) {
-    ensureFrameBufferCapacity(frame, totalInstances);
-    frame.instanceBuffer.write(
-      m_packedInstances.data(),
-      static_cast<vk::DeviceSize>(totalInstances) * sizeof(DrawInstanceData)
-    );
   }
 
   m_ctx.getDevice().resetFences(*frame.inFlightFence);
@@ -713,10 +717,11 @@ TextureHandle Renderer2D::createTexture(
 }
 
 TextureHandle Renderer2D::createEmptyTexture(
-  uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap
+  uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
+  TextureFormat format
 ) {
   return Texture::CreateEmpty(
-    m_ctx, m_textureRegistry, width, height, filter, wrap
+    m_ctx, m_textureRegistry, width, height, filter, wrap, format
   );
 }
 

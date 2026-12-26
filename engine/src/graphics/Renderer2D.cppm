@@ -82,7 +82,8 @@ public:
   TextureHandle createEmptyTexture(
     uint32_t width, uint32_t height,
     TextureFilter filter = TextureFilter::Linear,
-    TextureWrap wrap = TextureWrap::ClampToEdge
+    TextureWrap wrap = TextureWrap::ClampToEdge,
+    TextureFormat format = TextureFormat::RGBA8
   );
 
   const VulkanContext &getContext() const { return m_ctx; }
@@ -94,10 +95,10 @@ public:
   Vec2 getViewportSize() const;
 
 private:
-  struct SubmittedInstance {
-    DrawInstanceData data;
+  struct InstanceSortKey {
     float layer = 0.0f;
     uint32_t order = 0;
+    uint32_t dataIndex = 0;
   };
 
   struct DrawBatch {
@@ -137,8 +138,8 @@ private:
   Color m_clearColor{0.08f, 0.09f, 0.12f, 1.0f};
   Mat4 m_currentViewProj{};
   std::vector<vk::Rect2D> m_clipStack;
-  std::vector<SubmittedInstance> m_submitted;
-  std::vector<DrawInstanceData> m_packedInstances;
+  std::vector<DrawInstanceData> m_submitted;
+  std::vector<InstanceSortKey> m_sortKeys;
   std::vector<DrawBatch> m_batches;
   RenderStats m_lastFrameStats{};
 

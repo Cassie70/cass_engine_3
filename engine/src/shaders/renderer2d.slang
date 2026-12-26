@@ -161,7 +161,7 @@ float4 fragMain(VertexOutput input) : SV_Target {
 
   if (inst.mode == 4u) {
     float alpha =
-      textures[NonUniformResourceIndex(inst.textureIndex)].Sample(input.uv).a;
+      textures[NonUniformResourceIndex(inst.textureIndex)].Sample(input.uv).r;
     if (alpha <= 0.001) {
       discard;
     }

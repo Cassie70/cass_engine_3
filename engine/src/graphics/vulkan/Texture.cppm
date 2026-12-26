@@ -15,6 +15,7 @@ export namespace cass::engine {
 
 enum class TextureFilter { Linear, Nearest };
 enum class TextureWrap { ClampToEdge, Repeat };
+enum class TextureFormat { RGBA8, R8 };
 
 class Texture {
 public:
@@ -43,12 +44,12 @@ public:
     const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
     uint32_t width, uint32_t height,
     TextureFilter filter = TextureFilter::Linear,
-    TextureWrap wrap = TextureWrap::ClampToEdge
+    TextureWrap wrap = TextureWrap::ClampToEdge,
+    TextureFormat format = TextureFormat::RGBA8
   );
 
   void updateRegion(
-    uint32_t x, uint32_t y, uint32_t width, uint32_t height,
-    const void *rgbaPixels
+    uint32_t x, uint32_t y, uint32_t width, uint32_t height, const void *pixels
   );
 
   uint32_t getBindlessIndex() const { return m_bindlessIndex; }
@@ -61,7 +62,8 @@ public:
 private:
   Texture(
     const VulkanContext &ctx, const std::shared_ptr<TextureRegistry> &registry,
-    uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap
+    uint32_t width, uint32_t height, TextureFilter filter, TextureWrap wrap,
+    TextureFormat format = TextureFormat::RGBA8
   );
 
   const VulkanContext &m_ctx;
@@ -69,6 +71,7 @@ private:
   uint32_t m_width = 0;
   uint32_t m_height = 0;
   uint32_t m_bindlessIndex = 0;
+  uint32_t m_bytesPerPixel = 4;
 
   vk::raii::Image m_image = nullptr;
   vk::raii::DeviceMemory m_memory = nullptr;

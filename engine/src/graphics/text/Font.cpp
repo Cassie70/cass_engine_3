@@ -169,6 +169,7 @@ struct Font::State {
 
   std::vector<AtlasPage> msdfPages;
   std::vector<AtlasPage> colorPages;
+  std::vector<AtlasPage> coveragePages;
   std::unordered_map<uint32_t, GlyphInfo> glyphs;
   std::unordered_map<uint64_t, GlyphInfo> sizeGlyphs;
   std::unordered_map<uint64_t, float> kerningCache;
@@ -182,8 +183,9 @@ struct Font::State {
   }
 
   bool packIntoPages(
-    std::vector<AtlasPage> &pages, TextureFilter filter, uint32_t w, uint32_t h,
-    const std::vector<uint8_t> &rgba, TextureHandle &outTex, UVRect &outUv
+    std::vector<AtlasPage> &pages, TextureFilter filter, TextureFormat format,
+    uint32_t w, uint32_t h, const std::vector<uint8_t> &pixels,
+    TextureHandle &outTex, UVRect &outUv
   ) {
     constexpr uint32_t kPageSize = 1024;
     constexpr uint32_t kPad = 1;
@@ -200,7 +202,7 @@ struct Font::State {
       }
       if (page.cursorY + h + kPad <= page.height) {
         page.texture->updateRegion(
-          page.cursorX, page.cursorY, w, h, rgba.data()
+          page.cursorX, page.cursorY, w, h, pixels.data()
         );
         outTex = page.texture;
         outUv = UVRect::FromPixels(
@@ -218,13 +220,13 @@ struct Font::State {
     newPage.width = kPageSize;
     newPage.height = kPageSize;
     newPage.texture = detail::activeRenderer().createEmptyTexture(
-      kPageSize, kPageSize, filter, TextureWrap::ClampToEdge
+      kPageSize, kPageSize, filter, TextureWrap::ClampToEdge, format
     );
     newPage.cursorX = kPad;
     newPage.cursorY = kPad;
     newPage.rowHeight = h;
 
-    newPage.texture->updateRegion(kPad, kPad, w, h, rgba.data());
+    newPage.texture->updateRegion(kPad, kPad, w, h, pixels.data());
     outTex = newPage.texture;
     outUv = UVRect::FromPixels(
       static_cast<float>(kPad), static_cast<float>(kPad),
@@ -303,8 +305,8 @@ struct Font::State {
 
           if (
             packIntoPages(
-              colorPages, TextureFilter::Linear, bmp.width, bmp.rows, rgba,
-              info.atlasTexture, info.uv
+              colorPages, TextureFilter::Linear, TextureFormat::RGBA8,
+              bmp.width, bmp.rows, rgba, info.atlasTexture, info.uv
             )
           ) {
             info.hasVisual = true;
@@ -366,8 +368,8 @@ struct Font::State {
 
       if (
         packIntoPages(
-          msdfPages, TextureFilter::Linear, bmpW, bmpH, msdfPixels,
-          info.atlasTexture, info.uv
+          msdfPages, TextureFilter::Linear, TextureFormat::RGBA8, bmpW, bmpH,
+          msdfPixels, info.atlasTexture, info.uv
         )
       ) {
         info.hasVisual = true;
@@ -464,17 +466,21 @@ struct Font::State {
 
     const FT_Bitmap &bitmap = slot->bitmap;
     if (bitmap.width > 0 && bitmap.rows > 0 && bitmap.buffer != nullptr) {
-      std::vector<uint8_t> rgba(
-        static_cast<size_t>(bitmap.width) * bitmap.rows * 4, 255
-      );
+      const uint32_t paddedWidth = bitmap.width + 2;
+      const uint32_t paddedHeight = bitmap.rows + 2;
       const int pitch = std::abs(bitmap.pitch);
-      for (uint32_t y = 0; y < bitmap.rows; ++y) {
-        uint32_t sourceY = bitmap.pitch >= 0 ? y : bitmap.rows - 1 - y;
-        const uint8_t *row =
-          bitmap.buffer + static_cast<size_t>(sourceY) * pitch;
-        for (uint32_t x = 0; x < bitmap.width; ++x) {
-          size_t dst = (static_cast<size_t>(y) * bitmap.width + x) * 4;
-          if (colorBitmap) {
+      bool packed = false;
+
+      if (colorBitmap) {
+        // Write directly into a single padded RGBA8 buffer (no double copy).
+        std::vector<uint8_t> paddedRgba(
+          static_cast<size_t>(paddedWidth) * paddedHeight * 4, 0
+        );
+        for (uint32_t y = 0; y < bitmap.rows; ++y) {
+          uint32_t sourceY = bitmap.pitch >= 0 ? y : bitmap.rows - 1 - y;
+          const uint8_t *row =
+            bitmap.buffer + static_cast<size_t>(sourceY) * pitch;
+          for (uint32_t x = 0; x < bitmap.width; ++x) {
             uint8_t b = row[x * 4 + 0];
             uint8_t g = row[x * 4 + 1];
             uint8_t r = row[x * 4 + 2];
@@ -490,58 +496,57 @@ struct Font::State {
                 std::min(255, (static_cast<int>(b) * 255) / a)
               );
             }
-            rgba[dst + 0] = r;
-            rgba[dst + 1] = g;
-            rgba[dst + 2] = b;
-            rgba[dst + 3] = a;
-          } else if (bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
-            uint8_t coverage = row[x];
+            const size_t dst =
+              (static_cast<size_t>(y + 1) * paddedWidth + (x + 1)) * 4;
+            paddedRgba[dst + 0] = r;
+            paddedRgba[dst + 1] = g;
+            paddedRgba[dst + 2] = b;
+            paddedRgba[dst + 3] = a;
+          }
+        }
+        packed = packIntoPages(
+          colorPages, TextureFilter::Linear, TextureFormat::RGBA8, paddedWidth,
+          paddedHeight, paddedRgba, info.atlasTexture, info.uv
+        );
+      } else {
+        // Coverage glyphs use a 1-byte/pixel R8_UNORM atlas (4x less VRAM)
+        // written directly into a single padded buffer.
+        std::vector<uint8_t> paddedR8(
+          static_cast<size_t>(paddedWidth) * paddedHeight, 0
+        );
+        for (uint32_t y = 0; y < bitmap.rows; ++y) {
+          uint32_t sourceY = bitmap.pitch >= 0 ? y : bitmap.rows - 1 - y;
+          const uint8_t *row =
+            bitmap.buffer + static_cast<size_t>(sourceY) * pitch;
+          uint8_t *dstRow =
+            paddedR8.data() + static_cast<size_t>(y + 1) * paddedWidth + 1;
+          if (bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
             if (bitmap.num_grays > 1 && bitmap.num_grays != 256) {
-              coverage = static_cast<uint8_t>(
-                static_cast<uint32_t>(coverage) * 255 /
-                (static_cast<uint32_t>(bitmap.num_grays) - 1)
-              );
+              for (uint32_t x = 0; x < bitmap.width; ++x) {
+                dstRow[x] = static_cast<uint8_t>(
+                  static_cast<uint32_t>(row[x]) * 255 /
+                  (static_cast<uint32_t>(bitmap.num_grays) - 1)
+                );
+              }
+            } else {
+              std::copy_n(row, bitmap.width, dstRow);
             }
-            rgba[dst + 3] = coverage;
           } else if (bitmap.pixel_mode == FT_PIXEL_MODE_MONO) {
-            rgba[dst + 3] = (row[x >> 3] & (0x80 >> (x & 7))) != 0 ? 255 : 0;
+            for (uint32_t x = 0; x < bitmap.width; ++x) {
+              dstRow[x] =
+                (row[x >> 3] & (0x80 >> (x & 7))) != 0 ? 255 : 0;
+            }
           } else {
             return nullptr;
           }
         }
+        packed = packIntoPages(
+          coveragePages, TextureFilter::Linear, TextureFormat::R8, paddedWidth,
+          paddedHeight, paddedR8, info.atlasTexture, info.uv
+        );
       }
 
-      uint32_t paddedWidth = bitmap.width + 2;
-      uint32_t paddedHeight = bitmap.rows + 2;
-      std::vector<uint8_t> paddedRgba(
-        static_cast<size_t>(paddedWidth) * paddedHeight * 4, 0
-      );
-      for (uint32_t y = 0; y < paddedHeight; ++y) {
-        uint32_t sourceY = static_cast<uint32_t>(std::clamp(
-          static_cast<int>(y) - 1, 0, static_cast<int>(bitmap.rows) - 1
-        ));
-        for (uint32_t x = 0; x < paddedWidth; ++x) {
-          uint32_t sourceX = static_cast<uint32_t>(std::clamp(
-            static_cast<int>(x) - 1, 0, static_cast<int>(bitmap.width) - 1
-          ));
-          size_t src =
-            (static_cast<size_t>(sourceY) * bitmap.width + sourceX) * 4;
-          size_t dst = (static_cast<size_t>(y) * paddedWidth + x) * 4;
-          paddedRgba[dst + 0] = rgba[src + 0];
-          paddedRgba[dst + 1] = rgba[src + 1];
-          paddedRgba[dst + 2] = rgba[src + 2];
-          bool isPadding =
-            x == 0 || y == 0 || x == paddedWidth - 1 || y == paddedHeight - 1;
-          paddedRgba[dst + 3] = isPadding ? 0 : rgba[src + 3];
-        }
-      }
-
-      if (
-        packIntoPages(
-          colorPages, TextureFilter::Linear, paddedWidth, paddedHeight,
-          paddedRgba, info.atlasTexture, info.uv
-        )
-      ) {
+      if (packed) {
         Vec2 atlasSize = info.atlasTexture->getSize();
         info.uv.u0 += 1.0f / atlasSize.x;
         info.uv.v0 += 1.0f / atlasSize.y;
@@ -1010,11 +1015,15 @@ void Font::drawText(
 }
 
 Vec2 Font::measureText(
-  std::string_view text, float fontSize, float maxWidth, float lineSpacing
+  std::string_view text, float fontSize, float maxWidth, float lineSpacing,
+  TextRenderMode mode
 ) const {
   if (!m_state || text.empty() || fontSize <= 0.0f) {
     return {0.0f, 0.0f};
   }
+  const bool useBitmap = (mode == TextRenderMode::Bitmap);
+  const uint32_t pixelSize =
+    std::max(1u, static_cast<uint32_t>(fontSize + 0.5f));
 
   float penX = 0.0f;
   float maxLineW = 0.0f;
@@ -1037,14 +1046,18 @@ Vec2 Font::measureText(
       continue;
     }
     if (cp == '\t') {
-      State::ResolvedGlyph space = m_state->resolveCodepoint(' ');
+      State::ResolvedGlyph space =
+        useBitmap ? m_state->resolveCodepointAtSize(' ', pixelSize)
+                  : m_state->resolveCodepoint(' ');
       penX += (space.glyph ? space.glyph->advance : 0.25f) * 4.0f * fontSize;
       prevCp = 0;
       prevResolved = {};
       continue;
     }
 
-    State::ResolvedGlyph rg = m_state->resolveCodepoint(cp);
+    State::ResolvedGlyph rg = useBitmap
+                                ? m_state->resolveCodepointAtSize(cp, pixelSize)
+                                : m_state->resolveCodepoint(cp);
     if (rg.glyph == nullptr) {
       continue;
     }

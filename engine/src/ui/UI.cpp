@@ -42,6 +42,7 @@ struct Node {
   float fontSize = 18.0f;
   uint32_t textColor = 0xE8EDF5FF;
   Vec2 measured{};
+  bool textMeasured = false;
   RectF rect{};
   std::size_t firstChild = 0;
   std::size_t lastChild = 0;
@@ -222,7 +223,13 @@ void measureContainer(
       ++flexCount;
       continue;
     }
-    measure(ui, child, finalInnerW, finalInnerH);
+    if (ui.nodes[child].kind != Node::Kind::Text) {
+      const float prevW = row ? (widthKnown ? innerW : 0.0f) : innerW;
+      const float prevH = row ? innerH : (heightKnown ? innerH : 0.0f);
+      if (prevW != finalInnerW || prevH != finalInnerH) {
+        measure(ui, child, finalInnerW, finalInnerH);
+      }
+    }
     usedMain += row ? ui.nodes[child].measured.x : ui.nodes[child].measured.y;
   }
 
@@ -264,15 +271,17 @@ void measure(
       if (!node.font) {
         throw std::logic_error("UI label has no font.");
       }
-      const Vec2 natural =
-        node.font.measureText(
+      if (!node.textMeasured) {
+        const Vec2 natural = node.font.measureText(
           std::string_view(ui.textArena).substr(node.textOffset, node.textLength),
-          node.fontSize
+          node.fontSize, 0.0f, 1.0f, TextRenderMode::Bitmap
         );
-      node.measured = {
-        std::max(0.0f, natural.x),
-        std::max(0.0f, natural.y),
-      };
+        node.measured = {
+          std::max(0.0f, natural.x),
+          std::max(0.0f, natural.y),
+        };
+        node.textMeasured = true;
+      }
       return;
     }
     case Node::Kind::Spacer:

@@ -137,17 +137,52 @@ struct PhysicsWorld2D::Impl {
 
   Impl() : worldId(g_nextWorldId.fetch_add(1, std::memory_order_relaxed)) {}
 
+  struct BroadphaseEntry {
+    BodyEntry *entry = nullptr;
+    double minX = 0.0;
+    double maxX = 0.0;
+    double minY = 0.0;
+    double maxY = 0.0;
+  };
+
+  static BroadphaseEntry makeBroadphaseEntry(BodyEntry *entry) noexcept {
+    const double px = entry->body.position.x;
+    const double py = entry->body.position.y;
+    double ex = 0.0;
+    double ey = 0.0;
+    if (const auto *circle = std::get_if<phys::Circle>(&entry->backendShape)) {
+      ex = circle->radius;
+      ey = circle->radius;
+    } else if (
+      const auto *obb = std::get_if<phys::Obb>(&entry->backendShape)
+    ) {
+      const double angle = entry->body.rotation + obb->rotation;
+      const double c = std::abs(std::cos(angle));
+      const double s = std::abs(std::sin(angle));
+      ex = c * obb->halfExtents.x + s * obb->halfExtents.y;
+      ey = s * obb->halfExtents.x + c * obb->halfExtents.y;
+    }
+    return BroadphaseEntry{
+      .entry = entry,
+      .minX = px - ex,
+      .maxX = px + ex,
+      .minY = py - ey,
+      .maxY = py + ey,
+    };
+  }
+
   std::uint64_t worldId = 0;
   PhysicsWorld2DOptions options{};
   phys::ContactSolver solver{};
   double accumulator = 0.0;
   std::vector<std::optional<BodyEntry>> bodies;
+  std::size_t aliveBodyCount = 0;
   std::vector<std::uint64_t> freeSlots;
   std::unordered_map<std::uint64_t, Group> groups;
   std::uint64_t nextGroupId = 1;
   PhysicsStats statistics{};
   std::vector<phys::RigidBody *> dynamicScratch;
-  std::vector<BodyEntry *> entryScratch;
+  std::vector<BroadphaseEntry> broadphaseScratch;
   std::vector<phys::ContactConstraint> contactScratch;
 
   [[nodiscard]] bool owns(const BodyHandle &handle) const noexcept {
@@ -175,11 +210,7 @@ struct PhysicsWorld2D::Impl {
   }
 
   [[nodiscard]] std::size_t aliveCount() const noexcept {
-    std::size_t count = 0;
-    for (const auto &entry : bodies) {
-      count += entry.has_value();
-    }
-    return count;
+    return aliveBodyCount;
   }
 
   BodyHandle insert(BodyDesc desc) {
@@ -212,10 +243,12 @@ struct PhysicsWorld2D::Impl {
     body.restitution = static_cast<double>(desc.material.restitution);
 
     std::uint64_t slot = 0;
+    bool reallocated = false;
     if (!freeSlots.empty()) {
       slot = freeSlots.back();
       freeSlots.pop_back();
     } else {
+      reallocated = (bodies.size() == bodies.capacity());
       slot = bodies.size() + 1;
       bodies.emplace_back();
     }
@@ -228,10 +261,13 @@ struct PhysicsWorld2D::Impl {
       .type = desc.type,
       .generation = generation,
     };
-    // Warm-start keys contain RigidBody addresses; adding a body may move the
-    // slot storage, so no cached pair is safe across a topology change.
-    solver.clearWarmStart();
-    statistics.bodyCount = aliveCount();
+    ++aliveBodyCount;
+    // Warm-start keys contain RigidBody addresses; only invalidate when the
+    // backing storage actually reallocates and moves existing entries.
+    if (reallocated) {
+      solver.clearWarmStart();
+    }
+    statistics.bodyCount = aliveBodyCount;
     return BodyHandle(worldId, slot, generation);
   }
 
@@ -240,43 +276,68 @@ struct PhysicsWorld2D::Impl {
       return;
     }
     bodies[slot - 1].reset();
+    --aliveBodyCount;
     solver.clearWarmStart();
     freeSlots.push_back(slot);
   }
 
   void stepFixed(double dt) {
     std::vector<phys::RigidBody *> &dynamicBodies = dynamicScratch;
-    std::vector<BodyEntry *> &entries = entryScratch;
+    std::vector<BroadphaseEntry> &broadphase = broadphaseScratch;
     std::vector<phys::ContactConstraint> &contacts = contactScratch;
     dynamicBodies.clear();
-    entries.clear();
+    broadphase.clear();
     contacts.clear();
-    entries.reserve(aliveCount());
-    dynamicBodies.reserve(entries.capacity());
+    broadphase.reserve(aliveBodyCount);
+    dynamicBodies.reserve(aliveBodyCount);
+    const Vector2<double> gravity{
+      static_cast<double>(options.gravityX),
+      static_cast<double>(options.gravityY),
+    };
     for (auto &entry : bodies) {
       if (!entry) {
         continue;
       }
-      entries.push_back(&*entry);
-      if (entry->type != BodyType::Dynamic) {
-        continue;
+      if (entry->type == BodyType::Dynamic) {
+        if (!entry->body.isSleeping()) {
+          entry->body.applyForce(gravity * entry->body.mass);
+          entry->body.integrate(dt);
+        }
+        dynamicBodies.push_back(&entry->body);
       }
-      if (!entry->body.isSleeping()) {
-        const Vector2<double> gravity{
-          static_cast<double>(options.gravityX),
-          static_cast<double>(options.gravityY),
-        };
-        entry->body.applyForce(gravity * entry->body.mass);
-        entry->body.integrate(dt);
-      }
-      dynamicBodies.push_back(&entry->body);
+      broadphase.push_back(makeBroadphaseEntry(&*entry));
     }
 
-    for (std::size_t i = 0; i < entries.size(); ++i) {
-      for (std::size_t j = i + 1; j < entries.size(); ++j) {
-        BodyEntry *a = entries[i];
-        BodyEntry *b = entries[j];
-        if (a->type == BodyType::Static && b->type == BodyType::Static) {
+    // Sweep-and-Prune broadphase along X with Y AABB overlap test and sleeping
+    // pair skipping before invoking narrowphase `phys::collide`.
+    std::sort(
+      broadphase.begin(), broadphase.end(),
+      [](const BroadphaseEntry &a, const BroadphaseEntry &b) {
+        return a.minX < b.minX;
+      }
+    );
+
+    const std::size_t count = broadphase.size();
+    for (std::size_t i = 0; i < count; ++i) {
+      const BroadphaseEntry &ea = broadphase[i];
+      BodyEntry *a = ea.entry;
+      const bool aStatic = (a->type == BodyType::Static);
+      const bool aSleeping = !aStatic && a->body.isSleeping();
+      for (std::size_t j = i + 1; j < count; ++j) {
+        const BroadphaseEntry &eb = broadphase[j];
+        if (eb.minX > ea.maxX) {
+          break;
+        }
+        if (eb.maxY < ea.minY || eb.minY > ea.maxY) {
+          continue;
+        }
+        BodyEntry *b = eb.entry;
+        const bool bStatic = (b->type == BodyType::Static);
+        if (aStatic && bStatic) {
+          continue;
+        }
+        const bool bSleeping = !bStatic && b->body.isSleeping();
+        if ((aStatic || aSleeping) && (bStatic || bSleeping)) {
           continue;
         }
         const auto manifold = phys::collide(
@@ -295,12 +356,12 @@ struct PhysicsWorld2D::Impl {
     solver.solve(dynamicBodies, contacts, dt);
 
     std::size_t sleeping = 0;
-    for (BodyEntry *entry : entries) {
-      if (entry->type == BodyType::Dynamic && entry->body.isSleeping()) {
+    for (const phys::RigidBody *body : dynamicBodies) {
+      if (body->isSleeping()) {
         ++sleeping;
       }
     }
-    statistics.bodyCount = entries.size();
+    statistics.bodyCount = count;
     statistics.sleepingCount = sleeping;
     statistics.contactCount = contacts.size();
   }
@@ -402,6 +463,7 @@ void PhysicsWorld2D::destroyBody(BodyHandle handle) {
 
 void PhysicsWorld2D::clearBodies() {
   m_impl->bodies.clear();
+  m_impl->aliveBodyCount = 0;
   m_impl->freeSlots.clear();
   m_impl->groups.clear();
   m_impl->accumulator = 0.0;
@@ -530,27 +592,43 @@ PhysicsView PhysicsWorld2D::view(BodyHandle handle) const {
   return result;
 }
 
-std::vector<PhysicsBodyView> PhysicsWorld2D::views() const {
-  std::vector<PhysicsBodyView> result;
-  result.reserve(m_impl->aliveCount());
+void PhysicsWorld2D::views(std::vector<PhysicsBodyView> &out) const {
+  out.clear();
+  out.reserve(m_impl->aliveBodyCount);
+  const float ppm = m_impl->options.pixelsPerMeter;
   for (std::size_t index = 0; index < m_impl->bodies.size(); ++index) {
     const auto &optionalEntry = m_impl->bodies[index];
     if (!optionalEntry) {
       continue;
     }
+    const BodyEntry &entry = *optionalEntry;
     const BodyHandle handle(
-      m_impl->worldId, static_cast<std::uint32_t>(index + 1),
-      optionalEntry->generation
+      m_impl->worldId, static_cast<std::uint32_t>(index + 1), entry.generation
     );
-    result.push_back(
+    PhysicsView pv{};
+    pv.position = toPixels(toEngineVec(entry.body.position));
+    pv.rotation = -static_cast<float>(entry.body.rotation);
+    if (const auto *circle = std::get_if<CircleShape>(&entry.shape)) {
+      pv.shape = PhysicsViewShape::Circle;
+      pv.radius = circle->radius * ppm;
+    } else if (const auto *box = std::get_if<BoxShape>(&entry.shape)) {
+      pv.shape = PhysicsViewShape::Box;
+      pv.size = {box->halfExtents.x * 2.0f * ppm, box->halfExtents.y * 2.0f * ppm};
+    }
+    out.push_back(
       PhysicsBodyView{
         .handle = handle,
-        .view = view(handle),
-        .type = optionalEntry->type,
-        .sleeping = optionalEntry->body.isSleeping(),
+        .view = pv,
+        .type = entry.type,
+        .sleeping = entry.body.isSleeping(),
       }
     );
   }
+}
+
+std::vector<PhysicsBodyView> PhysicsWorld2D::views() const {
+  std::vector<PhysicsBodyView> result;
+  views(result);
   return result;
 }
 

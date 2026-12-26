@@ -93,6 +93,8 @@ struct TileMap2D::Impl {
     std::uint32_t fixedCell = 0;
     bool hasFixedCell = false;
     std::uint32_t sourceCell = 0;
+    const SpriteSheetLayout *layout = nullptr;
+    UVRect cachedUV{};
   };
 
   struct Layer {
@@ -414,18 +416,26 @@ void TileMap2D::addLevelTileImpl(
 ) {
   const std::uint64_t record = requireRecord(tileType, tileId);
   const ObjectKey layerKey = makeKey(layerType, layerId);
+  const auto sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell);
+  const SpriteSheetLayout &layout = m_impl->layoutFor(sourceCell);
+  const Impl::Record &def = m_impl->records[record];
   for (Impl::Layer &layer : m_impl->layers) {
     if (layer.key != layerKey) {
       continue;
     }
-    layer.visuals.push_back(
-      Impl::Visual{
-        .record = record,
-        .position = topLeft - layer.options.origin,
-        .size = {m_impl->tileSize, m_impl->tileSize},
-        .sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell),
-      }
-    );
+    Impl::Visual visual{
+      .record = record,
+      .position = topLeft - layer.options.origin,
+      .size = {m_impl->tileSize, m_impl->tileSize},
+      .sourceCell = sourceCell,
+      .layout = &layout,
+    };
+    if (def.kind == Impl::RecordKind::Static) {
+      visual.fixedCell = def.cell;
+      visual.hasFixedCell = true;
+      visual.cachedUV = layout.cellUV(def.cell);
+    }
+    layer.visuals.push_back(visual);
     return;
   }
   throw std::out_of_range("TileMap2D level layer disappeared while binding.");
@@ -486,6 +496,7 @@ void TileMap2D::addNineSliceRectImpl(
   const float yEdges[4] = {
     rect.y, rect.y + sideH, rect.y + sideH + middleH, rect.y + height
   };
+  const SpriteSheetLayout &layout = m_impl->layoutFor(sourceCell);
   Impl::Layer &layer = m_impl->layers[layerIndex];
   for (std::size_t row = 0; row < 3; ++row) {
     for (std::size_t column = 0; column < 3; ++column) {
@@ -494,6 +505,7 @@ void TileMap2D::addNineSliceRectImpl(
       if (partWidth <= 0.0f || partHeight <= 0.0f) {
         continue;
       }
+      const std::uint32_t cell = definition.nineCells[row * 3 + column];
       layer.visuals.push_back(
         Impl::Visual{
           .record = record,
@@ -503,9 +515,11 @@ void TileMap2D::addNineSliceRectImpl(
               yEdges[row] - layer.options.origin.y,
             },
           .size = {partWidth, partHeight},
-          .fixedCell = definition.nineCells[row * 3 + column],
+          .fixedCell = cell,
           .hasFixedCell = true,
           .sourceCell = sourceCell,
+          .layout = &layout,
+          .cachedUV = layout.cellUV(cell),
         }
       );
     }
@@ -535,11 +549,16 @@ void TileMap2D::draw() {
   for (const std::size_t layerIndex : m_impl->layerOrder) {
     const Impl::Layer &layer = m_impl->layers[layerIndex];
     for (const Impl::Visual &visual : layer.visuals) {
-      const Impl::Record &record = m_impl->records[visual.record];
-      const std::uint32_t cell =
-        visual.hasFixedCell ? visual.fixedCell : m_impl->sample(record);
-      const SpriteSheetLayout &layout = m_impl->layoutFor(visual.sourceCell);
-      const UVRect uv = layout.cellUV(cell);
+      UVRect uv;
+      if (visual.hasFixedCell) {
+        uv = visual.cachedUV;
+      } else {
+        const Impl::Record &record = m_impl->records[visual.record];
+        const std::uint32_t cell = m_impl->sample(record);
+        const SpriteSheetLayout &layout =
+          visual.layout ? *visual.layout : m_impl->layoutFor(visual.sourceCell);
+        uv = layout.cellUV(cell);
+      }
       DrawInstanceData instance{};
       instance.pos = visual.position + layer.options.origin;
       instance.size = visual.size;

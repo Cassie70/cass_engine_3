@@ -312,10 +312,28 @@ static_assert(toInt(GamepadId::Sixteen) == GLFW_JOYSTICK_LAST);
 // last window terminates it, so a second `Window` cannot tear down the first.
 int s_glfwUserCount = 0;
 
+// Track which joystick slots are currently reported as present by GLFW so
+// `pollGamepads()` avoids polling empty slots every frame.
+std::array<bool, gamepadCount> s_joystickPresent{};
+
+void joystickCallback(int jid, int event) {
+  if (jid < GLFW_JOYSTICK_1 || jid > GLFW_JOYSTICK_LAST) {
+    return;
+  }
+  const auto index = static_cast<std::size_t>(jid - GLFW_JOYSTICK_1);
+  if (event == GLFW_CONNECTED) {
+    s_joystickPresent[index] = true;
+  } else if (event == GLFW_DISCONNECTED) {
+    s_joystickPresent[index] = false;
+  }
+}
+
 void releaseGlfw() noexcept {
   if (s_glfwUserCount > 0) {
     --s_glfwUserCount;
     if (s_glfwUserCount == 0) {
+      glfwSetJoystickCallback(nullptr);
+      s_joystickPresent.fill(false);
       glfwTerminate();
     }
   }
@@ -324,8 +342,15 @@ void releaseGlfw() noexcept {
 } // namespace
 
 Window::Window(const WindowProperties &properties) : m_properties(properties) {
-  if (s_glfwUserCount == 0 && glfwInit() != GLFW_TRUE) {
-    throw std::runtime_error("Failed to initialize GLFW.");
+  if (s_glfwUserCount == 0) {
+    if (glfwInit() != GLFW_TRUE) {
+      throw std::runtime_error("Failed to initialize GLFW.");
+    }
+    for (std::size_t index = 0; index < gamepadCount; ++index) {
+      s_joystickPresent[index] =
+        glfwJoystickPresent(toInt(gamepadIdFromIndex(index))) == GLFW_TRUE;
+    }
+    glfwSetJoystickCallback(joystickCallback);
   }
   ++s_glfwUserCount;
 
@@ -462,9 +487,13 @@ void Window::pollGamepads() {
   constexpr float axisEventThreshold = 0.01f;
 
   for (std::size_t index = 0; index < gamepadCount; ++index) {
-    const GamepadId gamepad = gamepadIdFromIndex(index);
     auto &previous = m_gamepads[index];
-    const bool connected = glfwJoystickIsGamepad(toInt(gamepad)) == GLFW_TRUE;
+    if (!s_joystickPresent[index] && !previous.connected) {
+      continue;
+    }
+    const GamepadId gamepad = gamepadIdFromIndex(index);
+    const bool connected = s_joystickPresent[index] &&
+                           glfwJoystickIsGamepad(toInt(gamepad)) == GLFW_TRUE;
 
     if (connected != previous.connected) {
       previous.connected = connected;

@@ -2,6 +2,8 @@ module;
 #define VULKAN_HPP_NO_STRUCT_CONSTRUCTORS
 #include <cstdint>
 #include <functional>
+#include <memory>
+#include <vector>
 #include <vulkan/vulkan_raii.hpp>
 
 export module cass.engine.graphics.vulkan.vulkan_context;
@@ -39,9 +41,29 @@ public:
     const std::function<void(vk::raii::CommandBuffer &)> &recordFn
   ) const;
 
+  /// Writes `byteSize` bytes into a reusable host-visible staging buffer (growing
+  /// if needed) and returns its Vulkan buffer handle. Valid only until the next
+  /// `immediateSubmit` / `uploadToStaging` call.
+  vk::Buffer uploadToStaging(const void *data, vk::DeviceSize byteSize) const;
+
+  /// Enables/disables frame-paced deferred destruction while a frame loop runs.
+  void setDeferredDeletionActive(bool active) const {
+    m_deferredDeletionActive = active;
+  }
+  bool isDeferredDeletionActive() const { return m_deferredDeletionActive; }
+  void deferDeletion(uint32_t frameSlot, std::function<void()> fn) const;
+  void deferDeletion(std::function<void()> fn) const;
+  void setCurrentFrameSlot(uint32_t frameSlot) const {
+    m_currentFrameSlot = frameSlot % kDeletionSlotCount;
+  }
+  void flushDeferredDeletions(uint32_t frameSlot) const;
+  void flushAllDeferredDeletions() const;
+
   void waitIdle() const;
 
 private:
+  static constexpr uint32_t kDeletionSlotCount = 2;
+
   vk::raii::Context m_context;
   vk::raii::Instance m_instance = nullptr;
   vk::raii::DebugUtilsMessengerEXT m_debugMessenger = nullptr;
@@ -52,6 +74,19 @@ private:
   vk::raii::Queue m_graphicsQueue = nullptr;
   vk::raii::CommandPool m_commandPool = nullptr;
   uint32_t m_maxBindlessTextures = 1024;
+
+  // Reusable upload resources to avoid per-glyph command buffer / fence /
+  // staging buffer allocations.
+  mutable vk::raii::CommandBuffer m_uploadCmd = nullptr;
+  mutable vk::raii::Fence m_uploadFence = nullptr;
+  mutable vk::raii::Buffer m_stagingBuffer = nullptr;
+  mutable vk::raii::DeviceMemory m_stagingMemory = nullptr;
+  mutable vk::DeviceSize m_stagingCapacity = 0;
+  mutable void *m_stagingMapped = nullptr;
+
+  mutable bool m_deferredDeletionActive = false;
+  mutable uint32_t m_currentFrameSlot = 0;
+  mutable std::vector<std::function<void()>> m_deletionQueues[kDeletionSlotCount];
 
   void createInstance();
   void setupDebugMessenger();

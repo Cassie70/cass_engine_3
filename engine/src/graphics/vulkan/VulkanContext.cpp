@@ -78,7 +78,15 @@ VulkanContext::VulkanContext(Window &window) {
   createCommandPool();
 }
 
-VulkanContext::~VulkanContext() { waitIdle(); }
+VulkanContext::~VulkanContext() {
+  m_deferredDeletionActive = false;
+  waitIdle();
+  flushAllDeferredDeletions();
+  if (m_stagingMapped != nullptr && *m_stagingMemory) {
+    m_stagingMemory.unmapMemory();
+    m_stagingMapped = nullptr;
+  }
+}
 
 void VulkanContext::waitIdle() const {
   if (*m_device) {
@@ -104,28 +112,98 @@ uint32_t VulkanContext::findMemoryType(
 void VulkanContext::immediateSubmit(
   const std::function<void(vk::raii::CommandBuffer &)> &recordFn
 ) const {
-  vk::CommandBufferAllocateInfo allocInfo{
-    .commandPool = *m_commandPool,
-    .level = vk::CommandBufferLevel::ePrimary,
-    .commandBufferCount = 1,
-  };
-  vk::raii::CommandBuffer cmd =
-    std::move(vk::raii::CommandBuffers(m_device, allocInfo).front());
+  if (!*m_uploadCmd) {
+    vk::CommandBufferAllocateInfo allocInfo{
+      .commandPool = *m_commandPool,
+      .level = vk::CommandBufferLevel::ePrimary,
+      .commandBufferCount = 1,
+    };
+    m_uploadCmd =
+      std::move(vk::raii::CommandBuffers(m_device, allocInfo).front());
+  }
+  if (!*m_uploadFence) {
+    m_uploadFence = vk::raii::Fence(m_device, vk::FenceCreateInfo{});
+  }
 
-  cmd.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
-  recordFn(cmd);
-  cmd.end();
+  m_device.resetFences(*m_uploadFence);
+  m_uploadCmd.reset();
+  m_uploadCmd.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+  recordFn(m_uploadCmd);
+  m_uploadCmd.end();
 
-  vk::raii::Fence fence(m_device, vk::FenceCreateInfo{});
   vk::SubmitInfo submitInfo{
     .commandBufferCount = 1,
-    .pCommandBuffers = &*cmd,
+    .pCommandBuffers = &*m_uploadCmd,
   };
-  m_graphicsQueue.submit(submitInfo, *fence);
+  m_graphicsQueue.submit(submitInfo, *m_uploadFence);
 
-  auto res = m_device.waitForFences(*fence, vk::True, UINT64_MAX);
+  auto res = m_device.waitForFences(*m_uploadFence, vk::True, UINT64_MAX);
   if (res != vk::Result::eSuccess) {
     throw std::runtime_error("Failed while waiting for immediateSubmit fence.");
+  }
+}
+
+vk::Buffer VulkanContext::uploadToStaging(
+  const void *data, vk::DeviceSize byteSize
+) const {
+  if (byteSize > m_stagingCapacity) {
+    if (m_stagingMapped != nullptr && *m_stagingMemory) {
+      m_stagingMemory.unmapMemory();
+      m_stagingMapped = nullptr;
+    }
+    const vk::DeviceSize newCap =
+      std::max<vk::DeviceSize>(byteSize, std::max<vk::DeviceSize>(256 * 1024, m_stagingCapacity * 2));
+    vk::BufferCreateInfo bufferInfo{
+      .size = newCap,
+      .usage = vk::BufferUsageFlagBits::eTransferSrc,
+      .sharingMode = vk::SharingMode::eExclusive,
+    };
+    m_stagingBuffer = vk::raii::Buffer(m_device, bufferInfo);
+    auto memReqs = m_stagingBuffer.getMemoryRequirements();
+    vk::MemoryAllocateInfo allocInfo{
+      .allocationSize = memReqs.size,
+      .memoryTypeIndex = findMemoryType(
+        memReqs.memoryTypeBits,
+        vk::MemoryPropertyFlagBits::eHostVisible |
+          vk::MemoryPropertyFlagBits::eHostCoherent
+      ),
+    };
+    m_stagingMemory = vk::raii::DeviceMemory(m_device, allocInfo);
+    m_stagingBuffer.bindMemory(*m_stagingMemory, 0);
+    m_stagingMapped = m_stagingMemory.mapMemory(0, newCap);
+    m_stagingCapacity = newCap;
+  }
+  if (data != nullptr && byteSize > 0) {
+    std::memcpy(m_stagingMapped, data, static_cast<size_t>(byteSize));
+  }
+  return *m_stagingBuffer;
+}
+
+void VulkanContext::deferDeletion(
+  uint32_t frameSlot, std::function<void()> fn
+) const {
+  m_deletionQueues[frameSlot % kDeletionSlotCount].push_back(std::move(fn));
+}
+
+void VulkanContext::deferDeletion(std::function<void()> fn) const {
+  deferDeletion(m_currentFrameSlot, std::move(fn));
+}
+
+void VulkanContext::flushDeferredDeletions(uint32_t frameSlot) const {
+  auto &queue = m_deletionQueues[frameSlot % kDeletionSlotCount];
+  if (queue.empty()) {
+    return;
+  }
+  std::vector<std::function<void()>> pending;
+  pending.swap(queue);
+  for (auto &fn : pending) {
+    fn();
+  }
+}
+
+void VulkanContext::flushAllDeferredDeletions() const {
+  for (uint32_t i = 0; i < kDeletionSlotCount; ++i) {
+    flushDeferredDeletions(i);
   }
 }
 

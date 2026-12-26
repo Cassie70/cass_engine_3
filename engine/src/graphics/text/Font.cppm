@@ -55,7 +55,7 @@ public:
 
   [[nodiscard]] Vec2 measureText(
     std::string_view text, float fontSize, float maxWidth = 0.0f,
-    float lineSpacing = 1.0f
+    float lineSpacing = 1.0f, TextRenderMode mode = TextRenderMode::MSDF
   ) const;
 
   [[nodiscard]] float getLineHeight() const;
