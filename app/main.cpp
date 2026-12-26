@@ -122,7 +122,7 @@ public:
               },
           }
         ),
-        m_uiFont(Font2D::systemDefault()), m_level(makeLevel()) {
+        m_level(makeLevel()) {
     title = properties.title;
     configureMap();
     m_map.useLevel(m_level);
@@ -172,20 +172,11 @@ public:
       ),
       boxSpawn, BodyStyle{.fill = 0xF59E0BFF, .border = 0xFDE68AFF}
     );
-
-    UI::SetTheme(
-      UITheme{
-        .font = m_uiFont.handle(),
-        .fontSize = 18.0f,
-        .textColor = 0xE8EDF5FF,
-      }
-    );
   }
 
 private:
   TileMap2D m_map;
   AnimatedSprite m_coati;
-  Font2D m_uiFont;
   WorldLevel m_level;
   PhysicsWorld2D m_physics{PhysicsWorld2DOptions{
     .pixelsPerMeter = kPixelsPerMeter,
@@ -404,19 +395,22 @@ private:
           [&] {
             UI::Text(
               "Cass Engine 2D 🚀",
-              TextOptions{.fontSize = 26.0f, .color = 0xFFFFFFFF}
+              TextOptions{.fontSize = 100.0f, .color = 0xFFFFFFFF}
             );
             UI::Text(
-              "Batches: {} | Instances: {}", renderStats.drawCalls,
-              renderStats.instanceCount
+              "Batches: {} | Instances: {}", TextOptions{.fontSize = 18.0f},
+              renderStats.drawCalls, renderStats.instanceCount
             );
             UI::Text(
               "Physics: {} bodies | sleeping: {} | contacts: {}",
-              m_physics.bodyCount(), physicsStats.sleepingCount,
-              physicsStats.contactCount
+              TextOptions{.fontSize = 18.0f}, m_physics.bodyCount(),
+              physicsStats.sleepingCount, physicsStats.contactCount
             );
-            UI::Text("Mouse: ({:.0f}, {:.0f})", m_mouseX, m_mouseY);
-            UI::Text("FPS: {}", m_fpsFrames);
+            UI::Text(
+              "Mouse: ({:.0f}, {:.0f})", TextOptions{.fontSize = 18.0f},
+              m_mouseX, m_mouseY
+            );
+            UI::Text("FPS: {}", TextOptions{.fontSize = 18.0f}, m_fpsFrames);
           }
         );
         UI::Spacer();
