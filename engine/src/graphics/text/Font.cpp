@@ -984,6 +984,11 @@ void Font::drawText(
     float x1 = position.x + alignOffset + pg.x + g->planeRight * fontSize;
     float y0 = position.y + pg.y - g->planeTop * fontSize;
     float y1 = position.y + pg.y - g->planeBottom * fontSize;
+    if (useBitmap) {
+      const float snappedY0 = std::round(y0);
+      y1 = snappedY0 + (y1 - y0);
+      y0 = snappedY0;
+    }
 
     DrawInstanceData inst;
     inst.pos = {x0, y0};
