@@ -10,8 +10,18 @@ export import cass.engine.graphics.camera2d;
 export import cass.engine.graphics.drawables;
 export import cass.engine.graphics.text.font;
 export import cass.engine.graphics.types;
+export import cass.engine.physics;
 
 export namespace cass::engine {
+
+/// Appearance for the render-side physics diagnostic overlay.
+struct PhysicsDebugDraw {
+  float lineWidth = 1.5f;
+  uint32_t dynamicColor = 0x55E6A5FF;
+  uint32_t staticColor = 0x9BA8B8FF;
+  uint32_t sleepingColor = 0x667080FF;
+  float layer = 1000.0f;
+};
 
 struct AnimatedSpriteDrawOptions {
   /// World-pixel size. Zero selects the sheet's native frame size.
@@ -59,8 +69,7 @@ public:
   }
 
   /// Nests an axis-aligned clip rectangle in render-world pixels.
-  template <typename Body>
-  static void Clip(const RectF &rect, Body &&body) {
+  template <typename Body> static void Clip(const RectF &rect, Body &&body) {
     enterClip(rect);
     try {
       std::forward<Body>(body)();
@@ -83,6 +92,13 @@ public:
   static void Circle(const CircleProperties &properties);
   static void Line(const LineProperties &properties);
   static void Text(const TextProperties &properties);
+
+  /// Draws a render-world snapshot of every body in the physics world. Call
+  /// inside `Render::World` when a diagnostic overlay is requested; drawing it
+  /// never changes the physics world.
+  static void PhysicsDebug(
+    const PhysicsWorld2D &world, const PhysicsDebugDraw &options = {}
+  );
 
   [[nodiscard]] static RenderStats Stats();
   [[nodiscard]] static Vec2 ViewportSize();

@@ -41,9 +41,7 @@ struct ObjectKeyHash {
   }
 };
 
-[[nodiscard]] ObjectKey makeKey(
-  const std::type_info &type, std::uint64_t id
-) {
+[[nodiscard]] ObjectKey makeKey(const std::type_info &type, std::uint64_t id) {
   return {std::type_index(type), id};
 }
 
@@ -54,9 +52,10 @@ void requireFinite(Vec2 value, const char *what) {
 }
 
 [[nodiscard]] std::uint32_t wholePixels(float value, const char *what) {
-  if (!std::isfinite(value) || value <= 0.0f ||
-      value != std::floor(value) ||
-      value > static_cast<float>(std::numeric_limits<std::uint32_t>::max())) {
+  if (
+    !std::isfinite(value) || value <= 0.0f || value != std::floor(value) ||
+    value > static_cast<float>(std::numeric_limits<std::uint32_t>::max())
+  ) {
     throw std::invalid_argument(
       std::string(what) + " must be a positive whole number of pixels."
     );
@@ -105,12 +104,9 @@ struct TileMap2D::Impl {
   TextureHandle texture;
   std::unordered_map<ObjectKey, std::uint64_t, ObjectKeyHash> recordIds;
   std::vector<Record> records{Record{}};
-  std::vector<std::vector<PixelBox>> collisions{std::vector<PixelBox>{}};
-  std::unordered_map<std::uint64_t, std::vector<PixelBox>> mergedColliders;
   std::vector<Layer> layers;
   std::vector<std::size_t> layerOrder;
   bool layerOrderDirty = true;
-  std::size_t activeLayer = 0;
   std::unordered_map<std::uint32_t, SpriteSheetLayout> layouts;
   float tileSize = 0.0f;
   float defaultSourceCell = 0.0f;
@@ -172,21 +168,13 @@ struct TileMap2D::Impl {
     }
   }
 
-  void invalidateColliders() { mergedColliders.clear(); }
-
-  void addCollider(std::uint64_t record, PixelBox box) {
-    collisions[record].push_back(box);
-    invalidateColliders();
-  }
-
   void refreshLayerOrder() {
     layerOrder.resize(layers.size());
     for (std::size_t i = 0; i < layerOrder.size(); ++i) {
       layerOrder[i] = i;
     }
     std::stable_sort(
-      layerOrder.begin(), layerOrder.end(),
-      [&](std::size_t a, std::size_t b) {
+      layerOrder.begin(), layerOrder.end(), [&](std::size_t a, std::size_t b) {
         return layers[a].options.z < layers[b].options.z;
       }
     );
@@ -242,9 +230,8 @@ TileMap2D::~TileMap2D() = default;
 TileMap2D::TileMap2D(TileMap2D &&) noexcept = default;
 TileMap2D &TileMap2D::operator=(TileMap2D &&) noexcept = default;
 
-std::uint64_t TileMap2D::requireRecord(
-  const std::type_info &type, std::uint64_t id
-) {
+std::uint64_t
+TileMap2D::requireRecord(const std::type_info &type, std::uint64_t id) {
   if (id == 0) {
     throw std::invalid_argument(
       "TileMap2D zero id is reserved for empty cells."
@@ -265,8 +252,7 @@ void TileMap2D::defineTileImpl(
       "TileMap2D cannot define the zero tile id: it represents an empty cell."
     );
   }
-  const auto sourceCell =
-    static_cast<std::uint32_t>(m_impl->defaultSourceCell);
+  const auto sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell);
   const SpriteSheetLayout &layout = m_impl->layoutFor(sourceCell);
   if (!layout.containsCell(cell)) {
     throw std::out_of_range("TileMap2D tile cell is outside the sprite sheet.");
@@ -282,10 +268,8 @@ void TileMap2D::defineTileImpl(
   } else {
     const std::uint64_t recordId = m_impl->records.size();
     m_impl->records.push_back(record);
-    m_impl->collisions.emplace_back();
     m_impl->recordIds.emplace(key, recordId);
   }
-  m_impl->invalidateColliders();
 }
 
 void TileMap2D::defineAnimationImpl(
@@ -314,8 +298,7 @@ void TileMap2D::defineAnimationImpl(
       "TileMap2D per-frame durations must match the frame count."
     );
   }
-  const auto sourceCell =
-    static_cast<std::uint32_t>(m_impl->defaultSourceCell);
+  const auto sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell);
   m_impl->validateCells(animation.frames, sourceCell);
 
   Impl::Record record{
@@ -323,10 +306,9 @@ void TileMap2D::defineAnimationImpl(
     .loop = animation.loop,
   };
   for (std::size_t i = 0; i < animation.frames.size(); ++i) {
-    const auto duration =
-      animation.frameDurations.empty()
-        ? animation.frameDuration
-        : animation.frameDurations[i];
+    const auto duration = animation.frameDurations.empty()
+                            ? animation.frameDuration
+                            : animation.frameDurations[i];
     if (duration <= std::chrono::milliseconds::zero()) {
       throw std::invalid_argument(
         "TileMap2D frame duration must be greater than zero."
@@ -348,10 +330,8 @@ void TileMap2D::defineAnimationImpl(
   } else {
     const std::uint64_t recordId = m_impl->records.size();
     m_impl->records.push_back(std::move(record));
-    m_impl->collisions.emplace_back();
     m_impl->recordIds.emplace(key, recordId);
   }
-  m_impl->invalidateColliders();
 }
 
 void TileMap2D::defineNineSliceImpl(
@@ -363,8 +343,7 @@ void TileMap2D::defineNineSliceImpl(
       "TileMap2D cannot define the zero tile id: it represents an empty cell."
     );
   }
-  const auto sourceCell =
-    static_cast<std::uint32_t>(m_impl->defaultSourceCell);
+  const auto sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell);
   m_impl->validateCells(cells, sourceCell);
   const ObjectKey key = makeKey(type, id);
   const auto found = m_impl->recordIds.find(key);
@@ -377,20 +356,18 @@ void TileMap2D::defineNineSliceImpl(
   } else {
     const std::uint64_t recordId = m_impl->records.size();
     m_impl->records.push_back(record);
-    m_impl->collisions.emplace_back();
     m_impl->recordIds.emplace(key, recordId);
   }
-  m_impl->invalidateColliders();
 }
 
 void TileMap2D::addLayerImpl(
   const std::type_info &type, std::uint64_t id, MapLayerOptions options
 ) {
-  if (!std::isfinite(options.z) || !std::isfinite(options.origin.x) ||
-      !std::isfinite(options.origin.y)) {
-    throw std::invalid_argument(
-      "TileMap2D layer z and origin must be finite."
-    );
+  if (
+    !std::isfinite(options.z) || !std::isfinite(options.origin.x) ||
+    !std::isfinite(options.origin.y)
+  ) {
+    throw std::invalid_argument("TileMap2D layer z and origin must be finite.");
   }
   const ObjectKey key = makeKey(type, id);
   for (Impl::Layer &layer : m_impl->layers) {
@@ -402,113 +379,88 @@ void TileMap2D::addLayerImpl(
   m_impl->layerOrderDirty = true;
 }
 
-void TileMap2D::useLayerImpl(const std::type_info &type, std::uint64_t id) {
-  const ObjectKey key = makeKey(type, id);
-  for (std::size_t i = 0; i < m_impl->layers.size(); ++i) {
-    if (m_impl->layers[i].key == key) {
-      m_impl->activeLayer = i;
+void TileMap2D::clearVisualsImpl() {
+  for (Impl::Layer &layer : m_impl->layers) {
+    layer.visuals.clear();
+  }
+}
+
+void TileMap2D::validateLevelPlacementImpl(
+  const std::type_info &tileType, std::uint64_t tileId,
+  const std::type_info &layerType, std::uint64_t layerId, bool rectangle
+) {
+  const std::uint64_t record = requireRecord(tileType, tileId);
+  if (
+    rectangle && m_impl->records[record].kind != Impl::RecordKind::NineSlice
+  ) {
+    throw std::invalid_argument(
+      "TileMap2D rectangular level placements need a nine-slice tile."
+    );
+  }
+  const ObjectKey layerKey = makeKey(layerType, layerId);
+  for (const Impl::Layer &layer : m_impl->layers) {
+    if (layer.key == layerKey) {
       return;
     }
   }
   throw std::out_of_range(
-    "TileMap2D::useLayer received an undefined layer."
+    "TileMap2D level placement uses a layer not defined by the map."
   );
 }
 
-void TileMap2D::addTileImpl(
-  const std::type_info &type, std::uint64_t id, Vec2 topLeft, bool collision
+void TileMap2D::addLevelTileImpl(
+  const std::type_info &tileType, std::uint64_t tileId,
+  const std::type_info &layerType, std::uint64_t layerId, Vec2 topLeft
 ) {
-  requireFinite(topLeft, "Tile placement");
-  const std::uint64_t record = requireRecord(type, id);
-  Impl::Layer &layer = m_impl->layers[m_impl->activeLayer];
-  layer.visuals.push_back(
-    Impl::Visual{
-      .record = record,
-      .position = topLeft - layer.options.origin,
-      .size = {m_impl->tileSize, m_impl->tileSize},
-      .sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell),
+  const std::uint64_t record = requireRecord(tileType, tileId);
+  const ObjectKey layerKey = makeKey(layerType, layerId);
+  for (Impl::Layer &layer : m_impl->layers) {
+    if (layer.key != layerKey) {
+      continue;
     }
-  );
-  if (collision) {
-    m_impl->addCollider(
-      record,
-      PixelBox{
-        .x = topLeft.x,
-        .y = topLeft.y,
-        .width = m_impl->tileSize,
-        .height = m_impl->tileSize,
+    layer.visuals.push_back(
+      Impl::Visual{
+        .record = record,
+        .position = topLeft - layer.options.origin,
+        .size = {m_impl->tileSize, m_impl->tileSize},
+        .sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell),
       }
     );
-  }
-}
-
-void TileMap2D::addGridImpl(
-  std::uint32_t columns, std::uint32_t rows,
-  std::vector<std::uint64_t> records
-) {
-  const std::uint64_t expected =
-    static_cast<std::uint64_t>(columns) * rows;
-  if (columns == 0 || rows == 0) {
-    if (columns != 0 || rows != 0 || !records.empty()) {
-      throw std::invalid_argument(
-        "TileMap2D grid needs both dimensions and exactly columns*rows cells."
-      );
-    }
     return;
   }
-  if (records.size() != expected) {
-    throw std::invalid_argument(
-      "TileMap2D grid needs exactly columns*rows cells."
-    );
-  }
-  Impl::Layer &layer = m_impl->layers[m_impl->activeLayer];
-  layer.visuals.reserve(layer.visuals.size() + records.size());
-  for (std::uint32_t row = 0; row < rows; ++row) {
-    for (std::uint32_t column = 0; column < columns; ++column) {
-      const std::uint64_t record =
-        records[static_cast<std::size_t>(row) * columns + column];
-      if (record == 0) {
-        continue;
-      }
-      const Vec2 position{
-        static_cast<float>(column) * m_impl->tileSize,
-        static_cast<float>(row) * m_impl->tileSize,
-      };
-      layer.visuals.push_back(
-        Impl::Visual{
-          .record = record,
-          .position = position,
-          .size = {m_impl->tileSize, m_impl->tileSize},
-          .sourceCell = static_cast<std::uint32_t>(m_impl->defaultSourceCell),
-        }
-      );
-      m_impl->collisions[record].push_back(
-        PixelBox{
-          .x = position.x,
-          .y = position.y,
-          .width = m_impl->tileSize,
-          .height = m_impl->tileSize,
-        }
-      );
-      m_impl->collisions[record].back().x += layer.options.origin.x;
-      m_impl->collisions[record].back().y += layer.options.origin.y;
+  throw std::out_of_range("TileMap2D level layer disappeared while binding.");
+}
+
+void TileMap2D::addLevelRectImpl(
+  const std::type_info &tileType, std::uint64_t tileId,
+  const std::type_info &layerType, std::uint64_t layerId, PixelBox rect
+) {
+  const std::uint64_t record = requireRecord(tileType, tileId);
+  const ObjectKey layerKey = makeKey(layerType, layerId);
+  for (std::size_t index = 0; index < m_impl->layers.size(); ++index) {
+    if (m_impl->layers[index].key != layerKey) {
+      continue;
     }
+    addNineSliceRectImpl(index, record, rect, 0.0f);
+    return;
   }
-  m_impl->invalidateColliders();
+  throw std::out_of_range("TileMap2D level layer disappeared while binding.");
 }
 
 void TileMap2D::addNineSliceRectImpl(
-  std::uint64_t record, PixelBox rect, float baseCell
+  std::size_t layerIndex, std::uint64_t record, PixelBox rect, float baseCell
 ) {
   const Impl::Record &definition = m_impl->records[record];
   if (definition.kind != Impl::RecordKind::NineSlice) {
     throw std::invalid_argument(
-      "TileMap2D::addNineSliceRect needs a nine-slice tile definition."
+      "TileMap2D rectangular visuals need a nine-slice tile definition."
     );
   }
-  if (!std::isfinite(rect.x) || !std::isfinite(rect.y) ||
-      !std::isfinite(rect.width) || !std::isfinite(rect.height) ||
-      rect.width <= 0.0f || rect.height <= 0.0f) {
+  if (
+    !std::isfinite(rect.x) || !std::isfinite(rect.y) ||
+    !std::isfinite(rect.width) || !std::isfinite(rect.height) ||
+    rect.width <= 0.0f || rect.height <= 0.0f
+  ) {
     throw std::invalid_argument(
       "TileMap2D nine-slice rectangle needs positive, finite dimensions."
     );
@@ -534,7 +486,7 @@ void TileMap2D::addNineSliceRectImpl(
   const float yEdges[4] = {
     rect.y, rect.y + sideH, rect.y + sideH + middleH, rect.y + height
   };
-  Impl::Layer &layer = m_impl->layers[m_impl->activeLayer];
+  Impl::Layer &layer = m_impl->layers[layerIndex];
   for (std::size_t row = 0; row < 3; ++row) {
     for (std::size_t column = 0; column < 3; ++column) {
       const float partWidth = xEdges[column + 1] - xEdges[column];
@@ -545,10 +497,11 @@ void TileMap2D::addNineSliceRectImpl(
       layer.visuals.push_back(
         Impl::Visual{
           .record = record,
-          .position = {
-            xEdges[column] - layer.options.origin.x,
-            yEdges[row] - layer.options.origin.y,
-          },
+          .position =
+            {
+              xEdges[column] - layer.options.origin.x,
+              yEdges[row] - layer.options.origin.y,
+            },
           .size = {partWidth, partHeight},
           .fixedCell = definition.nineCells[row * 3 + column],
           .hasFixedCell = true,
@@ -557,83 +510,6 @@ void TileMap2D::addNineSliceRectImpl(
       );
     }
   }
-  m_impl->addCollider(
-    record,
-    PixelBox{
-      .x = rect.x,
-      .y = rect.y,
-      .width = rect.width,
-      .height = rect.height,
-    }
-  );
-}
-
-std::span<const PixelBox> TileMap2D::collidersImpl(std::uint64_t record) {
-  const auto found = m_impl->mergedColliders.find(record);
-  if (found != m_impl->mergedColliders.end()) {
-    return found->second;
-  }
-
-  std::vector<PixelBox> horizontal;
-  std::vector<PixelBox> source = m_impl->collisions[record];
-  std::sort(
-    source.begin(), source.end(),
-    [](const PixelBox &a, const PixelBox &b) {
-      if (a.y != b.y) return a.y < b.y;
-      if (a.height != b.height) return a.height < b.height;
-      return a.x < b.x;
-    }
-  );
-  constexpr float epsilon = 0.001f;
-  for (const PixelBox &box : source) {
-    bool merged = false;
-    if (!horizontal.empty()) {
-      PixelBox &last = horizontal.back();
-      if (
-        std::fabs(last.y - box.y) <= epsilon &&
-        std::fabs(last.height - box.height) <= epsilon &&
-        std::fabs((last.x + last.width) - box.x) <= epsilon
-      ) {
-        last.width += box.width;
-        merged = true;
-      }
-    }
-    if (!merged) {
-      horizontal.push_back(box);
-    }
-  }
-
-  std::vector<PixelBox> result;
-  std::sort(
-    horizontal.begin(), horizontal.end(),
-    [](const PixelBox &a, const PixelBox &b) {
-      if (a.x != b.x) return a.x < b.x;
-      if (a.width != b.width) return a.width < b.width;
-      return a.y < b.y;
-    }
-  );
-  for (const PixelBox &box : horizontal) {
-    bool merged = false;
-    if (!result.empty()) {
-      PixelBox &last = result.back();
-      if (
-        std::fabs(last.x - box.x) <= epsilon &&
-        std::fabs(last.width - box.width) <= epsilon &&
-        std::fabs((last.y + last.height) - box.y) <= epsilon
-      ) {
-        last.height += box.height;
-        merged = true;
-      }
-    }
-    if (!merged) {
-      result.push_back(box);
-    }
-  }
-
-  const auto [it, inserted] =
-    m_impl->mergedColliders.emplace(record, std::move(result));
-  (void)inserted;
-  return it->second;
 }
 
 void TileMap2D::update(float deltaSeconds) {
@@ -643,8 +519,7 @@ void TileMap2D::update(float deltaSeconds) {
     );
   }
   const double deltaMs = static_cast<double>(deltaSeconds) * 1000.0;
-  if (!std::isfinite(deltaMs) ||
-      !std::isfinite(m_impl->elapsedMs + deltaMs)) {
+  if (!std::isfinite(deltaMs) || !std::isfinite(m_impl->elapsedMs + deltaMs)) {
     throw std::invalid_argument("TileMap2D delta time is too large.");
   }
   m_impl->elapsedMs += deltaMs;
@@ -661,9 +536,8 @@ void TileMap2D::draw() {
     const Impl::Layer &layer = m_impl->layers[layerIndex];
     for (const Impl::Visual &visual : layer.visuals) {
       const Impl::Record &record = m_impl->records[visual.record];
-      const std::uint32_t cell = visual.hasFixedCell
-                                   ? visual.fixedCell
-                                   : m_impl->sample(record);
+      const std::uint32_t cell =
+        visual.hasFixedCell ? visual.fixedCell : m_impl->sample(record);
       const SpriteSheetLayout &layout = m_impl->layoutFor(visual.sourceCell);
       const UVRect uv = layout.cellUV(cell);
       DrawInstanceData instance{};
@@ -688,8 +562,6 @@ float TileMap2D::pixelsPerSourceCell() const noexcept {
   return m_impl->defaultSourceCell;
 }
 
-double TileMap2D::elapsedMs() const noexcept {
-  return m_impl->elapsedMs;
-}
+double TileMap2D::elapsedMs() const noexcept { return m_impl->elapsedMs; }
 
 } // namespace cass::engine

@@ -12,6 +12,10 @@ add_executable(physics_world_tests PhysicsWorldTests.cpp)
 target_link_libraries(physics_world_tests PRIVATE engine)
 add_test(NAME physics_world_tests COMMAND physics_world_tests)
 
+add_executable(level_tests Level2DTests.cpp)
+target_link_libraries(level_tests PRIVATE engine)
+add_test(NAME level_tests COMMAND level_tests)
+
 add_executable(physics_allocation_tests PhysicsAllocationTests.cpp)
 target_link_libraries(physics_allocation_tests PRIVATE engine)
 add_test(NAME physics_allocation_tests COMMAND physics_allocation_tests)

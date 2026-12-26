@@ -22,6 +22,7 @@ struct CircleShape {
 
 struct BoxShape {
   Vec2 halfExtents{0.5f, 0.5f};
+  /// Extra local rotation relative to the body's rotation, in radians.
   float rotation = 0.0f;
 };
 
@@ -66,6 +67,7 @@ struct CircleBodyDesc {
 struct BoxBodyDesc {
   Vec2 position{0.0f, 0.0f};
   Vec2 halfExtents{0.5f, 0.5f};
+  /// Full box orientation in radians. It is stored on the rigid body only.
   float rotation = 0.0f;
   Vec2 linearVelocity{0.0f, 0.0f};
   float angularVelocity = 0.0f;
@@ -94,12 +96,28 @@ struct PhysicsStats {
   std::size_t contactCount = 0;
 };
 
-struct PhysicsDebugDraw {
-  float lineWidth = 1.5f;
-  uint32_t dynamicColor = 0x55E6A5FF;
-  uint32_t staticColor = 0x9BA8B8FF;
-  uint32_t sleepingColor = 0x667080FF;
-  float layer = 1000.0f;
+enum class PhysicsViewShape {
+  Circle,
+  Box,
+};
+
+/// Immutable render-world snapshot of a body. It contains no reference to the
+/// simulation, so later physics changes cannot alter a view already taken.
+///
+/// `position`, `size`, `radius` and the render-world rotation are already
+/// converted at the physics/render boundary. The renderer never needs to
+/// apply `pixelsPerMeter` or flip a physical axis itself.
+struct PhysicsView {
+  /// Body origin (its centre for circles and boxes) in render-world pixels,
+  /// with Y pointing down.
+  Vec2 position{0.0f, 0.0f};
+  /// Box only: full width and height in render-world pixels.
+  Vec2 size{0.0f, 0.0f};
+  /// Circle only: radius in render-world pixels.
+  float radius = 0.0f;
+  /// Rotation in render-world radians (clockwise in the Y-down world).
+  float rotation = 0.0f;
+  PhysicsViewShape shape = PhysicsViewShape::Circle;
 };
 
 } // namespace cass::engine

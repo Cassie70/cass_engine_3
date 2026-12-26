@@ -18,8 +18,6 @@ module;
 
 module cass.engine.physics;
 
-import cass.engine.graphics.detail.active_renderer;
-import cass.engine.graphics.renderer2d;
 import cass.physics.body;
 import cass.physics.collision;
 import cass.physics.shape;
@@ -83,9 +81,7 @@ std::atomic<std::uint64_t> g_nextGeneration{1};
           explicitMass > 0.0f
             ? static_cast<double>(explicitMass)
             : std::max(0.001, area * static_cast<double>(density));
-        return {
-          mass, (1.0 / 12.0) * mass * (width * width + height * height)
-        };
+        return {mass, (1.0 / 12.0) * mass * (width * width + height * height)};
       }
     },
     shape
@@ -111,9 +107,8 @@ void validateShape(const PhysicsShape &shape) {
       } else {
         if (
           !std::isfinite(value.halfExtents.x) ||
-          !std::isfinite(value.halfExtents.y) ||
-          value.halfExtents.x <= 0.0f || value.halfExtents.y <= 0.0f ||
-          !std::isfinite(value.rotation)
+          !std::isfinite(value.halfExtents.y) || value.halfExtents.x <= 0.0f ||
+          value.halfExtents.y <= 0.0f || !std::isfinite(value.rotation)
         ) {
           throw std::invalid_argument(
             "Physics box extents must be positive and its rotation finite."
@@ -190,11 +185,9 @@ struct PhysicsWorld2D::Impl {
   BodyHandle insert(BodyDesc desc) {
     if (
       !std::isfinite(desc.position.x) || !std::isfinite(desc.position.y) ||
-      !std::isfinite(desc.rotation) ||
-      !std::isfinite(desc.linearVelocity.x) ||
+      !std::isfinite(desc.rotation) || !std::isfinite(desc.linearVelocity.x) ||
       !std::isfinite(desc.linearVelocity.y) ||
-      !std::isfinite(desc.angularVelocity) ||
-      !std::isfinite(desc.mass)
+      !std::isfinite(desc.angularVelocity) || !std::isfinite(desc.mass)
     ) {
       throw std::invalid_argument("Physics body values must be finite.");
     }
@@ -311,13 +304,13 @@ struct PhysicsWorld2D::Impl {
     statistics.sleepingCount = sleeping;
     statistics.contactCount = contacts.size();
   }
-
 };
 
 PhysicsWorld2D::PhysicsWorld2D(const PhysicsWorld2DOptions &options)
     : m_impl(std::make_unique<Impl>()) {
-  if (!std::isfinite(options.pixelsPerMeter) ||
-      options.pixelsPerMeter <= 0.0f) {
+  if (
+    !std::isfinite(options.pixelsPerMeter) || options.pixelsPerMeter <= 0.0f
+  ) {
     throw std::invalid_argument(
       "PhysicsWorld2D pixelsPerMeter must be positive and finite."
     );
@@ -345,51 +338,54 @@ PhysicsWorld2D::PhysicsWorld2D(const PhysicsWorld2DOptions &options)
 
 PhysicsWorld2D::~PhysicsWorld2D() = default;
 PhysicsWorld2D::PhysicsWorld2D(PhysicsWorld2D &&) noexcept = default;
-PhysicsWorld2D &
-PhysicsWorld2D::operator=(PhysicsWorld2D &&) noexcept = default;
+PhysicsWorld2D &PhysicsWorld2D::operator=(PhysicsWorld2D &&) noexcept = default;
 
 BodyHandle PhysicsWorld2D::addBody(const BodyDesc &desc) {
   return m_impl->insert(desc);
 }
 
 BodyHandle PhysicsWorld2D::addCircle(const CircleBodyDesc &desc) {
-  return addBody(BodyDesc{
-    .type = desc.type,
-    .position = desc.position,
-    .rotation = 0.0f,
-    .linearVelocity = desc.linearVelocity,
-    .angularVelocity = desc.angularVelocity,
-    .shape = CircleShape{.radius = desc.radius},
-    .material =
-      PhysicsMaterial{
-        .density = desc.density,
-        .friction = desc.friction,
-        .restitution = desc.restitution,
-      },
-    .mass = desc.mass,
-  });
+  return addBody(
+    BodyDesc{
+      .type = desc.type,
+      .position = desc.position,
+      .rotation = 0.0f,
+      .linearVelocity = desc.linearVelocity,
+      .angularVelocity = desc.angularVelocity,
+      .shape = CircleShape{.radius = desc.radius},
+      .material =
+        PhysicsMaterial{
+          .density = desc.density,
+          .friction = desc.friction,
+          .restitution = desc.restitution,
+        },
+      .mass = desc.mass,
+    }
+  );
 }
 
 BodyHandle PhysicsWorld2D::addBox(const BoxBodyDesc &desc) {
-  return addBody(BodyDesc{
-    .type = desc.type,
-    .position = desc.position,
-    .rotation = desc.rotation,
-    .linearVelocity = desc.linearVelocity,
-    .angularVelocity = desc.angularVelocity,
-    .shape =
-      BoxShape{
-        .halfExtents = desc.halfExtents,
-        .rotation = desc.rotation,
-      },
-    .material =
-      PhysicsMaterial{
-        .density = desc.density,
-        .friction = desc.friction,
-        .restitution = desc.restitution,
-      },
-    .mass = desc.mass,
-  });
+  return addBody(
+    BodyDesc{
+      .type = desc.type,
+      .position = desc.position,
+      .rotation = desc.rotation,
+      .linearVelocity = desc.linearVelocity,
+      .angularVelocity = desc.angularVelocity,
+      .shape =
+        BoxShape{
+          .halfExtents = desc.halfExtents,
+          .rotation = 0.0f,
+        },
+      .material =
+        PhysicsMaterial{
+          .density = desc.density,
+          .friction = desc.friction,
+          .restitution = desc.restitution,
+        },
+      .mass = desc.mass,
+    }
+  );
 }
 
 BodyHandle PhysicsWorld2D::addAabb(const BoxBodyDesc &desc) {
@@ -452,10 +448,11 @@ PhysicsWorld2D::addStaticBoxes(std::span<const PixelBox> boxes) {
     const BodyHandle handle = addBox(
       BoxBodyDesc{
         .position = toMeters({centerX, centerY}),
-        .halfExtents = {
-          box.width / (2.0f * m_impl->options.pixelsPerMeter),
-          box.height / (2.0f * m_impl->options.pixelsPerMeter),
-        },
+        .halfExtents =
+          {
+            box.width / (2.0f * m_impl->options.pixelsPerMeter),
+            box.height / (2.0f * m_impl->options.pixelsPerMeter),
+          },
         .rotation = 0.0f,
         .type = BodyType::Static,
       }
@@ -507,6 +504,54 @@ bool PhysicsWorld2D::isSleeping(BodyHandle handle) const {
 
 const PhysicsShape &PhysicsWorld2D::shape(BodyHandle handle) const {
   return m_impl->require(handle).shape;
+}
+
+PhysicsView PhysicsWorld2D::view(BodyHandle handle) const {
+  const BodyEntry &entry = m_impl->require(handle);
+  PhysicsView result{};
+  result.position = toPixels(toEngineVec(entry.body.position));
+  result.rotation = -static_cast<float>(entry.body.rotation);
+  std::visit(
+    [&](const auto &shape) {
+      using T = std::decay_t<decltype(shape)>;
+      if constexpr (std::is_same_v<T, CircleShape>) {
+        result.shape = PhysicsViewShape::Circle;
+        result.radius = shape.radius * m_impl->options.pixelsPerMeter;
+      } else {
+        result.shape = PhysicsViewShape::Box;
+        result.size = {
+          shape.halfExtents.x * 2.0f * m_impl->options.pixelsPerMeter,
+          shape.halfExtents.y * 2.0f * m_impl->options.pixelsPerMeter,
+        };
+      }
+    },
+    entry.shape
+  );
+  return result;
+}
+
+std::vector<PhysicsBodyView> PhysicsWorld2D::views() const {
+  std::vector<PhysicsBodyView> result;
+  result.reserve(m_impl->aliveCount());
+  for (std::size_t index = 0; index < m_impl->bodies.size(); ++index) {
+    const auto &optionalEntry = m_impl->bodies[index];
+    if (!optionalEntry) {
+      continue;
+    }
+    const BodyHandle handle(
+      m_impl->worldId, static_cast<std::uint32_t>(index + 1),
+      optionalEntry->generation
+    );
+    result.push_back(
+      PhysicsBodyView{
+        .handle = handle,
+        .view = view(handle),
+        .type = optionalEntry->type,
+        .sleeping = optionalEntry->body.isSleeping(),
+      }
+    );
+  }
+  return result;
 }
 
 void PhysicsWorld2D::setPosition(BodyHandle handle, Vec2 value) {
@@ -595,10 +640,8 @@ void PhysicsWorld2D::step(float deltaSeconds) {
   );
   m_impl->accumulator += delta;
   int steps = 0;
-  while (
-    m_impl->accumulator >= m_impl->options.fixedStep &&
-    steps < m_impl->options.maxSubSteps
-  ) {
+  while (m_impl->accumulator >= m_impl->options.fixedStep &&
+         steps < m_impl->options.maxSubSteps) {
     m_impl->stepFixed(m_impl->options.fixedStep);
     m_impl->accumulator -= m_impl->options.fixedStep;
     ++steps;
@@ -611,53 +654,6 @@ void PhysicsWorld2D::step(float deltaSeconds) {
 
 PhysicsStats PhysicsWorld2D::stats() const noexcept {
   return m_impl->statistics;
-}
-
-void PhysicsWorld2D::drawDebug(const PhysicsDebugDraw &options) {
-  auto &renderer = detail::activeRenderer();
-  const float scale = m_impl->options.pixelsPerMeter;
-  const uint32_t staticArgb = options.staticColor;
-  for (const auto &optionalEntry : m_impl->bodies) {
-    if (!optionalEntry) {
-      continue;
-    }
-    const BodyEntry &entry = *optionalEntry;
-    const uint32_t color =
-      entry.type == BodyType::Static
-        ? staticArgb
-        : (entry.body.isSleeping() ? options.sleepingColor
-                                   : options.dynamicColor);
-    const Vec2 center = toPixels(toEngineVec(entry.body.position));
-    DrawInstanceData instance{};
-    instance.pivot = {0.5f, 0.5f};
-    instance.rotation = -static_cast<float>(entry.body.rotation);
-    instance.color = Color::Transparent();
-    instance.borderColor = Color::FromHex(color);
-    instance.borderWidth = options.lineWidth;
-    instance.mode = static_cast<std::uint32_t>(RenderMode::CircleSDF);
-    std::visit(
-      [&](const auto &shape) {
-        using T = std::decay_t<decltype(shape)>;
-        if constexpr (std::is_same_v<T, CircleShape>) {
-          const float diameter = 2.0f * shape.radius * scale;
-          instance.pos = center;
-          instance.size = {diameter, diameter};
-          instance.cornerRadius = 0.0f;
-        } else {
-          instance.pos = center;
-          instance.size = {
-            2.0f * shape.halfExtents.x * scale,
-            2.0f * shape.halfExtents.y * scale,
-          };
-          instance.rotation = -static_cast<float>(entry.body.rotation);
-          instance.mode =
-            static_cast<std::uint32_t>(RenderMode::RectSDF);
-        }
-      },
-      entry.shape
-    );
-    renderer.submitInstance(instance, options.layer);
-  }
 }
 
 } // namespace cass::engine

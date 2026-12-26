@@ -1,6 +1,7 @@
 # TileMap2D
 
-`TileMap2D` posee su textura, catálogo de tiles, capas, reloj y colliders. Los
+`TileMap2D` es la capa de apariencia del mapa: posee su textura, catálogo de
+tiles, estilos de nine-slice, capas y reloj. No posee ni deriva colliders. Los
 ids de tiles y capas son enums; su tipo y valor forman la identidad.
 
 ```cpp
@@ -10,33 +11,39 @@ TileMap2D map{
 };
 map.defineNineSlice(Ground, {16, 17, 18, 32, 33, 34, 48, 49, 50});
 map.addLayer(Layer::World, {.z = -20.0f});
-map.useLayer(Layer::World);
-map.addNineSliceRect(Ground, {-240, 168, 480, 96}, /*baseCell=*/16);
-physics.addStaticBoxes(map.colliders(Ground));
+map.useLevel(level);
 ```
 
-`tileSize` se mide en píxeles de mundo. `sourceCell` y `baseCell` se miden en
-píxeles de la textura. Un nine-slice debe declararse antes de usarlo: la API no
-supone que nueve celdas contiguas formen el parche. Las esquinas conservan un
-tile de grosor; los tramos centrales se estiran al rectángulo destino.
+`tileSize` se mide en píxeles de mundo. `sourceCell` se mide en píxeles de la
+textura y lo usan también las colocaciones rectangulares del nivel. Un
+nine-slice debe declararse antes de usarlo: la API no supone que nueve celdas
+contiguas formen el parche. Las esquinas conservan un tile de grosor; los
+tramos centrales se estiran al rectángulo destino.
 
-También se pueden declarar tiles estáticos, animaciones, colocaciones sueltas y
-cuadrículas:
+Los tiles estáticos, animaciones y nine-slices se declaran aquí porque son
+apariencia. La colocación vive en `cass.engine.world.level2d`:
 
 ```cpp
+import cass.engine.world.level2d;
+
+Level2D<Tile, Layer> level;
+level.addLayer(Layer::World);
+level.useLayer(Layer::World);
+level.addSolid(Ground, {-240, 168, 480, 96});
+level.add(Flower, {x, y});
+
 map.defineTile(Flower, 2);
 map.defineAnimation(Foliage, {
   .frames = {0, 1, 2, 3}, .frameDuration = 140ms
 });
-map.add(Flower, {x, y});
-map.addGrid(columns, rows, cells); // TileId{} es un hueco
+map.useLevel(level);
 ```
 
 `map.update(dt)` avanza el reloj de todos los tiles animados. `map.draw()` usa
 la cámara del `Render::World` activo y ordena por z de capa, conservando el
 orden de inserción a igual z.
 
-`colliders(id)` devuelve cajas en píxeles de mundo, fusiona filas y columnas
-contiguas y cachea el resultado. El span es válido hasta la siguiente mutación
-del mapa; hay que pasarlo a la física antes de modificarlo. La conversión a
-metros, incluido el cambio de eje Y, la hace `PhysicsWorld2D::addStaticBoxes`.
+`map.useLevel(level)` reemplaza los visuales del mapa usando las colocaciones
+del nivel. Cada capa del nivel debe existir en el mapa con `addLayer`; las
+colocaciones `Rect` necesitan un tile declarado como nine-slice. La física se
+construye aparte y explícitamente con `physics.addStaticBoxes(level.solids())`.

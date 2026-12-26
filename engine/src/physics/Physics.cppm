@@ -3,6 +3,7 @@ module;
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 export module cass.engine.physics;
 
@@ -28,9 +29,7 @@ public:
 private:
   friend class PhysicsWorld2D;
 
-  BodyHandle(
-    std::uint64_t world, std::uint32_t slot, std::uint32_t generation
-  )
+  BodyHandle(std::uint64_t world, std::uint32_t slot, std::uint32_t generation)
       : m_world(world), m_slot(slot), m_generation(generation) {}
 
   std::uint64_t m_world = 0;
@@ -55,6 +54,15 @@ private:
       : m_world(world), m_slot(slot) {}
   std::uint64_t m_world = 0;
   std::uint64_t m_slot = 0;
+};
+
+/// One body in a complete render snapshot. `sleeping` mirrors the simulation;
+/// it is intended for diagnostics and does not affect the physics state.
+struct PhysicsBodyView {
+  BodyHandle handle{};
+  PhysicsView view{};
+  BodyType type = BodyType::Dynamic;
+  bool sleeping = false;
 };
 
 /// An independent 2D rigid-body world. It owns all bodies; the application
@@ -92,6 +100,16 @@ public:
   [[nodiscard]] bool isSleeping(BodyHandle handle) const;
   [[nodiscard]] const PhysicsShape &shape(BodyHandle handle) const;
 
+  /// Returns an immutable render-world snapshot. `position` and shape data are
+  /// in pixels, Y points down and rotation is in render-world radians. A box
+  /// view carries its full `size`; a circle view carries its `radius`. The
+  /// other shape-specific field is zero. The snapshot remains valid after the
+  /// body is changed or destroyed.
+  [[nodiscard]] PhysicsView view(BodyHandle handle) const;
+  /// Returns render-world snapshots of every body in slot order. Intended for
+  /// diagnostics; simulation code should keep using `step` and body queries.
+  [[nodiscard]] std::vector<PhysicsBodyView> views() const;
+
   void setPosition(BodyHandle handle, Vec2 position);
   void setRotation(BodyHandle handle, float rotation);
   void setLinearVelocity(BodyHandle handle, Vec2 velocity);
@@ -111,10 +129,6 @@ public:
   /// Fixed-step accumulator. Call once per frame with the frame's seconds.
   void step(float deltaSeconds);
   [[nodiscard]] PhysicsStats stats() const noexcept;
-
-  /// Draws circles/boxes into the active `Render::World` pass. Intended for a
-  /// debug toggle; it does not change the world.
-  void drawDebug(const PhysicsDebugDraw &options = {});
 
 private:
   struct Impl;

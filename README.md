@@ -16,6 +16,7 @@ import cass.engine.graphics.tilemap2d;
 import cass.engine.graphics.vulkan.texture;
 import cass.engine.physics;
 import cass.engine.ui;
+import cass.engine.world.level2d;
 
 using namespace cass::engine;
 using namespace std::chrono_literals;
@@ -24,7 +25,12 @@ enum class Tile { Ground = 1 };
 enum class Layer { Ground = 1 };
 enum class Animation { Idle, Walk };
 
-PhysicsWorld2D physics{.pixelsPerMeter = 80.0f, .gravityY = -9.81f};
+using WorldLevel = Level2D<Tile, Layer>;
+
+WorldLevel level;
+level.addLayer(Layer::Ground);
+level.useLayer(Layer::Ground);
+level.addSolid(Tile::Ground, {-240.0f, 168.0f, 480.0f, 96.0f});
 
 TileMap2D map{
   "assets/spritesheet.png", /*tileSize=*/32.0f,
@@ -32,9 +38,10 @@ TileMap2D map{
 };
 map.defineNineSlice(Tile::Ground, {16, 17, 18, 32, 33, 34, 48, 49, 50});
 map.addLayer(Layer::Ground, {.z = -20.0f});
-map.useLayer(Layer::Ground);
-map.addNineSliceRect(Tile::Ground, {-240, 168, 480, 96}, /*baseCell=*/16);
-physics.addStaticBoxes(map.colliders(Tile::Ground));
+map.useLevel(level);
+
+PhysicsWorld2D physics{.pixelsPerMeter = 80.0f, .gravityY = -9.81f};
+physics.addStaticBoxes(level.solids());
 
 AnimatedSprite coati{
   "assets/coati.png", {.frame = {16, 16}}
@@ -45,19 +52,43 @@ coati.addAnimation(
 );
 coati.play(Animation::Walk);
 
-physics.addCircle(
+const BodyHandle circleBody = physics.addCircle(
   {.position = {1.2f, 3.5f}, .radius = 0.5f, .restitution = 0.6f}
+);
+const BodyHandle crate = physics.addBox(
+  {.position = {2.0f, 2.0f}, .halfExtents = {0.6f, 0.35f}, .rotation = 0.2f}
 );
 physics.step(dt);
 coati.update(dt);
 
 Render::World(camera, [&] {
   map.draw();
+  const auto ball = physics.view(circleBody);
+  Render::Circle({
+    .position = ball.position,
+    .radius = ball.radius,
+    .color = 0x3B82F6FF,
+    .borderColor = 0x93C5FDFF,
+    .borderWidth = 2.0f,
+    .pivot = {0.5f, 0.5f},
+    .layer = 1.0f,
+  });
+  const auto box = physics.view(crate);
+  Render::Rectangle({
+    .position = box.position,
+    .size = box.size,
+    .rotation = box.rotation,
+    .color = 0xF59E0BFF,
+    .borderColor = 0xFDE68AFF,
+    .borderWidth = 2.0f,
+    .pivot = {0.5f, 0.5f},
+    .layer = 1.0f,
+  });
   Render::AnimatedSprite(
     coati, {coatiX, coatiFeetY}, {.size = {80, 80}, .flipX = flip}
   );
   if (showDebug) {
-    physics.drawDebug();
+    Render::PhysicsDebug(physics, {.layer = 1000.0f});
   }
 });
 
@@ -71,14 +102,57 @@ UI::Column({.padding = 16.0f}, [&] {
 `Render::AnimatedSprite` toma una muestra del estado actual y la dibuja; la
 posición es el ancla de los pies (centro inferior) por defecto.
 
+## Física y presentación
+
+`PhysicsWorld2D` posee los cuerpos y la simulación. `view(handle)` devuelve por
+valor un `PhysicsView`: un snapshot inmutable ya expresado en el espacio de
+render. Cambiar o destruir el cuerpo después no modifica una vista tomada.
+
+- `position` es el origen físico del cuerpo (su centro para cajas y círculos)
+  en píxeles del mundo de render, con Y hacia abajo.
+- En una vista de caja, `size` contiene el ancho y alto completos en píxeles.
+  En una vista de círculo, `radius` contiene el radio en píxeles. El campo que
+  no corresponde a la forma vale cero y `shape` indica cuál usar.
+- `rotation` ya tiene el signo del espacio de render (radianes, sentido
+  horario) y está lista para `Render::Rectangle`.
+
+La física no llama al render. `Render::PhysicsDebug` es la operación explícita
+de diagnóstico: consume `views()`, recibe sus propios estilos de borde y debe
+llamarse dentro de un ámbito `Render::World`. Además, `views()` permite a la
+aplicación construir cualquier otra presentación sin acceder a los detalles
+del backend.
+
+## Nivel, render y colisiones
+
+`Level2D<TileId, LayerId>` es la única fuente de la geometría estática del
+nivel, expresada en píxeles de render. Sus consumidores son explícitos:
+
+- `map.useLevel(level)` construye sólo los visuales del mapa. `TileMap2D`
+  conserva textura, catálogo de tiles, estilos de nine-slice, capas y reloj de
+  animación; ya no almacena ni deriva colliders.
+- `physics.addStaticBoxes(level.solids())` convierte una sola vez los sólidos a
+  cuerpos estáticos. La colisión no depende de qué tiles se dibujaron.
+- El controlador del coati consulta `level.solids()` para soporte y aterrizaje,
+  de modo que no mantiene una segunda lista de plataformas.
+
+`addSolid(tile, rect)` declara juntos el visual y el sólido de una plataforma;
+`add(tile, topLeft)` agrega sólo decoración; `addRect(tile, rect)` agrega un
+visual rectangular sin colisión; y `addSolid(rect)` agrega colisión invisible.
+El nivel no depende de `TileMap2D`, de `PhysicsWorld2D` ni de sus backends. El
+mapa y la física copian la parte de la instantánea que necesitan al construir
+sus respectivos estados.
+
 ## Unidades y coordenadas
 
 - Render, mapas, cámara y UI usan píxeles; Y apunta hacia abajo.
+- `Level2D` usa esas mismas coordenadas de render; sus sólidos son la entrada
+  que `addStaticBoxes` convierte al espacio físico.
 - La física usa metros, m/s, m/s², radianes, kilogramos y newtons; Y apunta
   hacia arriba. La gravedad negativa cae hacia abajo.
 - `pixelsPerMeter` sólo convierte en las fronteras: `toPixels`, `toMeters`,
-  `drawDebug` y `addStaticBoxes`. Un `PixelBox` se convierte al entrar en la
-  física; las posiciones y velocidades físicas no se escalan otra vez.
+  `addStaticBoxes`, `view` y `views`. Un `PixelBox` se convierte al entrar en
+  la física; las posiciones y velocidades físicas no se escalan otra vez. Las
+  vistas convierten la salida física de vuelta al espacio de render.
 - `dt` se expresa en segundos. Las duraciones de animación usan
   `std::chrono::milliseconds`, por ejemplo `180ms`.
 
@@ -113,10 +187,10 @@ lo inicializa y lo cierra.
 
 El código de juego importa explícitamente los módulos públicos que necesita,
 por ejemplo `cass.engine.graphics.tilemap2d`, `cass.engine.physics` o
-`cass.engine.ui`; no existe un módulo umbrella `cass.engine`. Las interfaces
-públicas viven en `engine/src`, agrupadas por física, gráficos, UI, audio y
-aplicación. Los detalles del renderer Vulkan y del backend físico no forman
-parte de la superficie pública.
+`cass.engine.world.level2d`; no existe un módulo umbrella `cass.engine`. Las
+interfaces públicas viven en `engine/src`, agrupadas por física, gráficos,
+nivel, UI, audio y aplicación. Los detalles del renderer Vulkan y del backend
+físico no forman parte de la superficie pública.
 
 Requisitos: CMake 3.28+, Ninja, Clang con `clang-scan-deps` y Vulkan 1.4.
 

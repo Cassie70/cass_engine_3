@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <exception>
 #include <iostream>
-#include <span>
 #include <string>
 #include <variant>
 
@@ -28,6 +27,7 @@ import cass.engine.physics.types;
 import cass.engine.ui;
 import cass.engine.window.window;
 import cass.engine.window.window_properties;
+import cass.engine.world.level2d;
 
 using namespace cass::engine;
 using namespace std::chrono_literals;
@@ -51,6 +51,8 @@ enum class WorldLayer : std::uint8_t {
   Foliage,
 };
 
+using WorldLevel = Level2D<WorldTile, WorldLayer>;
+
 constexpr float kPixelsPerMeter = 80.0f;
 constexpr float kCoatiSize = 80.0f;
 constexpr float kCoatiMoveSpeed = 230.0f;
@@ -60,21 +62,42 @@ constexpr float kCoatiMinX = -232.0f;
 constexpr float kCoatiMaxX = 356.0f;
 constexpr float kCoatiResetY = 380.0f;
 
-constexpr std::array<PixelBox, 3> kPlatforms{{
-  {.x = -240.0f, .y = 168.0f, .width = 480.0f, .height = 96.0f},
-  {.x = 144.0f, .y = 40.0f, .width = 256.0f, .height = 96.0f},
-  {.x = -240.0f, .y = 40.0f, .width = 32.0f, .height = 32.0f},
-}};
-
-struct DemoBody {
-  BodyHandle handle;
-  bool circle = true;
-  float radius = 0.5f;
-  Vec2 halfExtents{0.6f, 0.35f};
-  Vec2 spawn{};
+struct BodyStyle {
   uint32_t fill = 0xFFFFFFFF;
   uint32_t border = 0xFFFFFFFF;
 };
+
+struct DemoBody {
+  BodyHandle handle{};
+  Vec2 respawn{};
+  BodyStyle style{};
+};
+
+WorldLevel makeLevel() {
+  WorldLevel level;
+  level.addLayer(WorldLayer::Ground);
+  level.addLayer(WorldLayer::Props);
+  level.addLayer(WorldLayer::Foliage);
+
+  constexpr std::array<PixelBox, 3> platforms{{
+    {.x = -240.0f, .y = 168.0f, .width = 480.0f, .height = 96.0f},
+    {.x = 144.0f, .y = 40.0f, .width = 256.0f, .height = 96.0f},
+    {.x = -240.0f, .y = 40.0f, .width = 32.0f, .height = 32.0f},
+  }};
+  level.useLayer(WorldLayer::Ground);
+  for (const PixelBox &platform : platforms) {
+    level.addSolid(WorldTile::Ground, platform);
+  }
+
+  level.useLayer(WorldLayer::Props);
+  level.add(WorldTile::RedFlower, {-120.0f, 136.0f});
+  level.add(WorldTile::YellowFlower, {136.0f, 136.0f});
+  level.add(WorldTile::Cactus, {-84.0f, 136.0f});
+
+  level.useLayer(WorldLayer::Foliage);
+  level.add(WorldTile::Foliage, {336.0f, 8.0f});
+  return level;
+}
 
 class App final : public Application {
 public:
@@ -99,9 +122,10 @@ public:
               },
           }
         ),
-        m_uiFont(Font2D::systemDefault()) {
+        m_uiFont(Font2D::systemDefault()), m_level(makeLevel()) {
     title = properties.title;
     configureMap();
+    m_map.useLevel(m_level);
 
     AudioManager::CreateChannel<GameAudioChannel::Effects>();
     m_machineGun = AudioManager::LoadSound<GameAudioChannel::Effects>(
@@ -117,29 +141,36 @@ public:
     );
     m_coati.play(CoatiAnimation::Idle);
 
-    m_coatiFeetY = kPlatforms.front().y;
-    m_platforms = m_map.colliders(WorldTile::Ground);
-    m_ground = m_physics.addStaticBoxes(m_platforms);
+    m_coatiFeetY = m_level.solids().front().y;
+    m_ground = m_physics.addStaticBoxes(m_level.solids());
 
-    addBody(
-      DemoBody{
-        .handle = {},
-        .circle = true,
-        .radius = 0.5f,
-        .spawn = m_physics.toMeters({176.0f, 16.0f}),
-        .fill = 0x3B82F6FF,
-        .border = 0x93C5FDFF,
-      }
+    const Vec2 ballSpawn = m_physics.toMeters({100.0f, 16.0f});
+    trackBody(
+      m_physics.addCircle(
+        CircleBodyDesc{
+          .position = ballSpawn,
+          .radius = 0.5f,
+          .density = 1.0f,
+          .friction = 0.4f,
+          .restitution = 0.6f,
+        }
+      ),
+      ballSpawn, BodyStyle{.fill = 0x3B82F6FF, .border = 0x93C5FDFF}
     );
-    addBody(
-      DemoBody{
-        .handle = {},
-        .circle = false,
-        .halfExtents = {0.6f, 0.35f},
-        .spawn = m_physics.toMeters({272.0f, 12.0f}),
-        .fill = 0xF59E0BFF,
-        .border = 0xFDE68AFF,
-      }
+    const Vec2 boxSpawn = m_physics.toMeters({272.0f, 0.0f});
+    trackBody(
+      m_physics.addBox(
+        BoxBodyDesc{
+          .position = boxSpawn,
+          .halfExtents = {0.6f, 0.35f},
+          .rotation = 0.25f,
+          .angularVelocity = 0.8f,
+          .density = 1.0f,
+          .friction = 0.5f,
+          .restitution = 0.35f,
+        }
+      ),
+      boxSpawn, BodyStyle{.fill = 0xF59E0BFF, .border = 0xFDE68AFF}
     );
 
     UI::SetTheme(
@@ -155,11 +186,11 @@ private:
   TileMap2D m_map;
   AnimatedSprite m_coati;
   Font2D m_uiFont;
+  WorldLevel m_level;
   PhysicsWorld2D m_physics{PhysicsWorld2DOptions{
     .pixelsPerMeter = kPixelsPerMeter,
     .gravityY = -9.81f,
   }};
-  std::span<const PixelBox> m_platforms;
   StaticColliderGroup m_ground;
   std::array<DemoBody, 2> m_bodies{};
   std::size_t m_bodyCount = 0;
@@ -197,52 +228,20 @@ private:
     m_map.addLayer(WorldLayer::Ground, {.z = -20.0f});
     m_map.addLayer(WorldLayer::Props, {.z = -16.0f});
     m_map.addLayer(WorldLayer::Foliage, {.z = -12.0f});
-
-    m_map.useLayer(WorldLayer::Ground);
-    for (const PixelBox &platform : kPlatforms) {
-      m_map.addNineSliceRect(WorldTile::Ground, platform, 16.0f);
-    }
-
-    m_map.useLayer(WorldLayer::Props);
-    m_map.add(WorldTile::RedFlower, {-120.0f, 136.0f});
-    m_map.add(WorldTile::YellowFlower, {136.0f, 136.0f});
-    m_map.add(WorldTile::Cactus, {-84.0f, 136.0f});
-
-    m_map.useLayer(WorldLayer::Foliage);
-    m_map.add(WorldTile::Foliage, {336.0f, 8.0f});
   }
 
-  void addBody(DemoBody body) {
-    if (body.circle) {
-      body.handle = m_physics.addCircle(
-        CircleBodyDesc{
-          .position = body.spawn,
-          .radius = body.radius,
-          .density = 1.0f,
-          .friction = 0.4f,
-          .restitution = 0.6f,
-        }
-      );
-    } else {
-      body.handle = m_physics.addBox(
-        BoxBodyDesc{
-          .position = body.spawn,
-          .halfExtents = body.halfExtents,
-          .rotation = 0.25f,
-          .angularVelocity = 0.8f,
-          .density = 1.0f,
-          .friction = 0.5f,
-          .restitution = 0.35f,
-        }
-      );
-    }
-    m_bodies[m_bodyCount++] = body;
+  void trackBody(BodyHandle handle, Vec2 respawn, BodyStyle style) {
+    m_bodies[m_bodyCount++] = DemoBody{
+      .handle = handle,
+      .respawn = respawn,
+      .style = style,
+    };
   }
 
   void resetFallenBodies() {
     for (DemoBody &body : m_bodies) {
-      if (m_physics.toPixels(m_physics.position(body.handle)).y > 820.0f) {
-        m_physics.setPosition(body.handle, body.spawn);
+      if (m_physics.view(body.handle).position.y > 820.0f) {
+        m_physics.setPosition(body.handle, body.respawn);
         m_physics.setRotation(body.handle, 0.0f);
         m_physics.setLinearVelocity(body.handle, {});
         m_physics.setAngularVelocity(body.handle, 0.0f);
@@ -266,7 +265,7 @@ private:
 
     if (m_coatiOnGround) {
       bool supported = false;
-      for (const PixelBox &platform : m_platforms) {
+      for (const PixelBox &platform : m_level.solids()) {
         if (
           m_coatiX >= platform.x && m_coatiX <= platform.x + platform.width &&
           std::fabs(m_coatiFeetY - platform.y) < 0.5f
@@ -290,7 +289,7 @@ private:
       m_coatiVelocityY += kCoatiGravity * dt;
       m_coatiFeetY += m_coatiVelocityY * dt;
       if (m_coatiVelocityY >= 0.0f) {
-        for (const PixelBox &platform : m_platforms) {
+        for (const PixelBox &platform : m_level.solids()) {
           if (
             m_coatiX >= platform.x && m_coatiX <= platform.x + platform.width &&
             previousY <= platform.y && m_coatiFeetY >= platform.y
@@ -305,7 +304,7 @@ private:
     }
     if (m_coatiFeetY > kCoatiResetY) {
       m_coatiX = 0.0f;
-      m_coatiFeetY = kPlatforms.front().y;
+      m_coatiFeetY = m_level.solids().front().y;
       m_coatiVelocityY = 0.0f;
       m_coatiOnGround = true;
     }
@@ -319,14 +318,14 @@ private:
 
   void drawBodies() {
     for (const DemoBody &body : m_bodies) {
-      const Vec2 center = m_physics.toPixels(m_physics.position(body.handle));
-      if (body.circle) {
+      const PhysicsView view = m_physics.view(body.handle);
+      if (view.shape == PhysicsViewShape::Circle) {
         Render::Circle(
           CircleProperties{
-            .position = center,
-            .radius = body.radius * kPixelsPerMeter,
-            .color = body.fill,
-            .borderColor = body.border,
+            .position = view.position,
+            .radius = view.radius,
+            .color = body.style.fill,
+            .borderColor = body.style.border,
             .borderWidth = 2.0f,
             .pivot = {0.5f, 0.5f},
             .layer = 1.0f,
@@ -335,16 +334,12 @@ private:
       } else {
         Render::Rectangle(
           RectangleProperties{
-            .position = center,
-            .size =
-              {
-                body.halfExtents.x * 2.0f * kPixelsPerMeter,
-                body.halfExtents.y * 2.0f * kPixelsPerMeter,
-              },
-            .color = body.fill,
-            .borderColor = body.border,
+            .position = view.position,
+            .size = view.size,
+            .color = body.style.fill,
+            .borderColor = body.style.border,
             .borderWidth = 2.0f,
-            .rotation = -m_physics.rotation(body.handle),
+            .rotation = view.rotation,
             .pivot = {0.5f, 0.5f},
             .layer = 1.0f,
           }
@@ -384,11 +379,7 @@ private:
         }
       );
       if (m_debugDraw) {
-        m_physics.drawDebug(
-          PhysicsDebugDraw{
-            .layer = 1000.0f,
-          }
-        );
+        Render::PhysicsDebug(m_physics, {.layer = 1000.0f});
       }
     });
 

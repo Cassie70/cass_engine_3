@@ -194,6 +194,7 @@ target_sources(engine
       src/physics/PhysicsTypes.cppm
       src/physics/Physics.cppm
       src/ui/UI.cppm
+      src/world/Level2D.cppm
 )
 
 target_sources(engine

@@ -13,6 +13,7 @@ module cass.engine.graphics.render;
 
 import cass.engine.graphics.detail.active_renderer;
 import cass.engine.graphics.renderer2d;
+import cass.engine.physics;
 
 namespace cass::engine {
 
@@ -138,11 +139,13 @@ void Render::AnimatedSprite(
     options.size.x > 0.0f ? options.size.x : native.x,
     options.size.y > 0.0f ? options.size.y : native.y,
   };
-  if (!std::isfinite(position.x) || !std::isfinite(position.y) ||
-      !std::isfinite(size.x) || !std::isfinite(size.y) ||
-      size.x <= 0.0f || size.y <= 0.0f ||
-      !std::isfinite(options.anchor.x) || !std::isfinite(options.anchor.y) ||
-      !std::isfinite(options.rotation) || !std::isfinite(options.layer)) {
+  if (
+    !std::isfinite(position.x) || !std::isfinite(position.y) ||
+    !std::isfinite(size.x) || !std::isfinite(size.y) || size.x <= 0.0f ||
+    size.y <= 0.0f || !std::isfinite(options.anchor.x) ||
+    !std::isfinite(options.anchor.y) || !std::isfinite(options.rotation) ||
+    !std::isfinite(options.layer)
+  ) {
     throw std::invalid_argument(
       "Render::AnimatedSprite needs finite geometry and positive size."
     );
@@ -264,6 +267,45 @@ void Render::Text(const TextProperties &properties) {
     properties.outlineWidth, properties.maxWidth, properties.lineSpacing,
     properties.align, properties.layer
   );
+}
+
+void Render::PhysicsDebug(
+  const PhysicsWorld2D &world, const PhysicsDebugDraw &options
+) {
+  requireFrame("Render::PhysicsDebug");
+  for (const PhysicsBodyView &body : world.views()) {
+    const PhysicsView &view = body.view;
+    const uint32_t border =
+      body.type == BodyType::Static
+        ? options.staticColor
+        : (body.sleeping ? options.sleepingColor : options.dynamicColor);
+    if (view.shape == PhysicsViewShape::Circle) {
+      Render::Circle(
+        CircleProperties{
+          .position = view.position,
+          .radius = view.radius,
+          .color = 0x00000000,
+          .borderColor = border,
+          .borderWidth = options.lineWidth,
+          .pivot = {0.5f, 0.5f},
+          .layer = options.layer,
+        }
+      );
+    } else {
+      Render::Rectangle(
+        RectangleProperties{
+          .position = view.position,
+          .size = view.size,
+          .color = 0x00000000,
+          .borderColor = border,
+          .borderWidth = options.lineWidth,
+          .rotation = view.rotation,
+          .pivot = {0.5f, 0.5f},
+          .layer = options.layer,
+        }
+      );
+    }
+  }
 }
 
 RenderStats Render::Stats() {

@@ -5,12 +5,10 @@ module;
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <typeinfo>
 #include <utility>
-#include <vector>
 
 export module cass.engine.graphics.tilemap2d;
 
@@ -18,6 +16,7 @@ export import cass.engine.core.geometry;
 export import cass.engine.graphics.animated_sprite;
 export import cass.engine.graphics.resources;
 export import cass.engine.graphics.types;
+export import cass.engine.world.level2d;
 
 export namespace cass::engine {
 
@@ -36,9 +35,11 @@ struct MapLayerOptions {
   Vec2 origin{0.0f, 0.0f};
 };
 
-/// A map owns its texture, tile catalogue, layers, animation clock and cached
-/// collider geometry. Tile and layer ids are enums; their type and value are
-/// both part of their identity, so unrelated enum types cannot collide.
+/// A map owns its texture, tile catalogue, render layers and animation clock.
+/// It is a render-side consumer: geometry comes from a `Level2D`, while tiles
+/// here only describe appearance. Tile and layer ids are enums; their type and
+/// value are both part of their identity, so unrelated enum types cannot
+/// collide. The map does not store or derive collision geometry.
 ///
 /// `tileSize` is measured in render-world pixels. Source cells are measured in
 /// texture pixels. Nine-slice corners keep one world tile of thickness and the
@@ -59,9 +60,7 @@ public:
   template <typename TileId>
     requires std::is_enum_v<TileId>
   void defineTile(TileId tile, std::uint32_t sourceCellIndex) {
-    defineTileImpl(
-      typeid(TileId), enumCode(tile), sourceCellIndex
-    );
+    defineTileImpl(typeid(TileId), enumCode(tile), sourceCellIndex);
   }
 
   template <typename TileId>
@@ -82,49 +81,36 @@ public:
     addLayerImpl(typeid(LayerId), enumCode(layer), options);
   }
 
-  template <typename LayerId>
-    requires std::is_enum_v<LayerId>
-  void useLayer(LayerId layer) {
-    useLayerImpl(typeid(LayerId), enumCode(layer));
-  }
-
-  template <typename TileId>
-    requires std::is_enum_v<TileId>
-  void add(TileId tile, Vec2 topLeft) {
-    addTileImpl(typeid(TileId), enumCode(tile), topLeft, false);
-  }
-
-  template <typename TileId>
-    requires std::is_enum_v<TileId>
-  void addGrid(
-    std::uint32_t columns, std::uint32_t rows, std::span<const TileId> cells
-  ) {
-    std::vector<std::uint64_t> ids;
-    ids.reserve(cells.size());
-    for (const TileId tile : cells) {
-      const std::uint64_t code = enumCode(tile);
-      ids.push_back(code == 0 ? 0 : requireRecord(typeid(TileId), code));
+  /// Rebuilds this map's render visuals from the level's placements. The map
+  /// keeps supplying appearance (tile catalogue, nine-slice style and layer
+  /// z); it never adds the level's solids to a physics world by itself.
+  ///
+  /// Every layer used by a placement and every referenced tile must already
+  /// be defined here. `Rect` placements require a tile defined with
+  /// `defineNineSlice`.
+  template <typename TileId, typename LayerId>
+  void useLevel(const Level2D<TileId, LayerId> &level) {
+    for (const auto &placement : level.placements()) {
+      validateLevelPlacementImpl(
+        typeid(TileId), enumCode(placement.tile), typeid(LayerId),
+        enumCode(placement.layer), placement.kind == LevelPlacementKind::Rect
+      );
     }
-    addGridImpl(columns, rows, std::move(ids));
-  }
-
-  /// Adds a stretched nine-slice. A typed `defineNineSlice` must have declared
-  /// the nine source cells. `baseCell` is their source-atlas cell size; zero
-  /// uses the map's default source grid.
-  template <typename TileId>
-    requires std::is_enum_v<TileId>
-  void addNineSliceRect(TileId tile, PixelBox rect, float baseCell = 0.0f) {
-    addNineSliceRectImpl(
-      requireRecord(typeid(TileId), enumCode(tile)), rect, baseCell
-    );
-  }
-
-  /// Pixel-space boxes for the named tile, valid until this map is mutated.
-  /// Rectangles of the same nine-slice and adjacent grid cells are merged.
-  template <typename TileId>
-    requires std::is_enum_v<TileId>
-  [[nodiscard]] std::span<const PixelBox> colliders(TileId tile) {
-    return collidersImpl(requireRecord(typeid(TileId), enumCode(tile)));
+    clearVisualsImpl();
+    for (const auto &placement : level.placements()) {
+      const std::uint64_t tile = enumCode(placement.tile);
+      const std::uint64_t layer = enumCode(placement.layer);
+      if (placement.kind == LevelPlacementKind::Rect) {
+        addLevelRectImpl(
+          typeid(TileId), tile, typeid(LayerId), layer, placement.bounds
+        );
+      } else {
+        addLevelTileImpl(
+          typeid(TileId), tile, typeid(LayerId), layer,
+          {placement.bounds.x, placement.bounds.y}
+        );
+      }
+    }
   }
 
   void update(float deltaSeconds);
@@ -164,19 +150,22 @@ private:
   void addLayerImpl(
     const std::type_info &type, std::uint64_t id, MapLayerOptions options
   );
-  void useLayerImpl(const std::type_info &type, std::uint64_t id);
-  void addTileImpl(
-    const std::type_info &type, std::uint64_t id, Vec2 topLeft,
-    bool collision
+  void clearVisualsImpl();
+  void validateLevelPlacementImpl(
+    const std::type_info &tileType, std::uint64_t tileId,
+    const std::type_info &layerType, std::uint64_t layerId, bool rectangle
   );
-  void addGridImpl(
-    std::uint32_t columns, std::uint32_t rows,
-    std::vector<std::uint64_t> records
+  void addLevelTileImpl(
+    const std::type_info &tileType, std::uint64_t tileId,
+    const std::type_info &layerType, std::uint64_t layerId, Vec2 topLeft
+  );
+  void addLevelRectImpl(
+    const std::type_info &tileType, std::uint64_t tileId,
+    const std::type_info &layerType, std::uint64_t layerId, PixelBox bounds
   );
   void addNineSliceRectImpl(
-    std::uint64_t record, PixelBox rect, float baseCell
+    std::size_t layerIndex, std::uint64_t record, PixelBox rect, float baseCell
   );
-  [[nodiscard]] std::span<const PixelBox> collidersImpl(std::uint64_t record);
 };
 
 } // namespace cass::engine
