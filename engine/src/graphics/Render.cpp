@@ -261,7 +261,7 @@ void Render::Text(const TextProperties &properties) {
   if (!properties.font || properties.text.empty()) {
     return;
   }
-  properties.font->drawText(
+  properties.font.drawText(
     properties.text, properties.position, properties.fontSize,
     Color::FromHex(properties.color), Color::FromHex(properties.outlineColor),
     properties.outlineWidth, properties.maxWidth, properties.lineSpacing,

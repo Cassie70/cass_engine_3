@@ -21,10 +21,7 @@ namespace cass::engine {
 
 namespace {
 
-struct ThemeState {
-  UITheme theme{};
-  bool hasTheme = false;
-};
+constexpr float kDefaultColumnPadding = 12.0f;
 
 struct Node {
   enum class Kind {
@@ -41,7 +38,7 @@ struct Node {
   SizeRule spacerHeight{};
   std::size_t textOffset = 0;
   std::size_t textLength = 0;
-  FontHandle font{};
+  Font font{};
   float fontSize = 18.0f;
   uint32_t textColor = 0xE8EDF5FF;
   Vec2 measured{};
@@ -52,7 +49,7 @@ struct Node {
 };
 
 struct UIState {
-  ThemeState theme{};
+  Font defaultFont{};
   bool active = false;
   bool initialized = false;
   std::vector<Node> nodes;
@@ -139,13 +136,9 @@ void validateOptions(const ContainerOptions &options) {
   validateRule(options.height, "height");
 }
 
-void ensureFont(UIState &ui) {
-  if (!ui.theme.theme.font) {
-    ui.theme.theme.font = Font2D::systemDefault().handle();
-  }
-  if (ui.theme.theme.fontSize <= 0.0f ||
-      !std::isfinite(ui.theme.theme.fontSize)) {
-    throw std::invalid_argument("UI theme font size must be positive.");
+void ensureDefaultFont(UIState &ui) {
+  if (!ui.defaultFont) {
+    ui.defaultFont = Font::systemDefault();
   }
 }
 
@@ -272,7 +265,7 @@ void measure(
         throw std::logic_error("UI label has no font.");
       }
       const Vec2 natural =
-        node.font->measureText(
+        node.font.measureText(
           std::string_view(ui.textArena).substr(node.textOffset, node.textLength),
           node.fontSize
         );
@@ -354,14 +347,11 @@ void draw(UIState &ui, std::size_t index) {
       );
     }
   } else if (node.kind == Node::Kind::Text) {
-    Render::Text(
-      TextProperties{
-        .font = node.font,
-        .text = std::string_view(ui.textArena).substr(node.textOffset, node.textLength),
-        .position = {node.rect.x, node.rect.y},
-        .fontSize = node.fontSize,
-        .color = node.textColor,
-      }
+    node.font.drawText(
+      std::string_view(ui.textArena).substr(node.textOffset, node.textLength),
+      {node.rect.x, node.rect.y}, node.fontSize, Color::FromHex(node.textColor),
+      Color::Transparent(), 0.0f, 0.0f, 1.0f, TextAlign::Left, 0.0f,
+      TextRenderMode::Bitmap
     );
   }
   for (std::size_t child = node.firstChild; child != 0;
@@ -389,7 +379,7 @@ void addNode(UIState &ui, Node::Kind kind, const ContainerOptions &options) {
   ContainerOptions options = input;
   UIState &ui = state();
   if (options.padding < 0.0f) {
-    options.padding = column ? ui.theme.theme.defaultPadding : 0.0f;
+    options.padding = column ? kDefaultColumnPadding : 0.0f;
   }
   validateOptions(options);
   return options;
@@ -421,7 +411,7 @@ void EndUIFrame() {
     ui.textArena.clear();
     return;
   }
-  ensureFont(ui);
+  ensureDefaultFont(ui);
   auto &renderer = detail::activeRenderer();
   ui.viewport = renderer.getViewportSize();
   measure(ui, 0, ui.viewport.x, ui.viewport.y);
@@ -450,8 +440,7 @@ void ResetUI() noexcept {
     ui.nodes.clear();
     ui.stack.clear();
     ui.textArena.clear();
-    ui.theme.theme = UITheme{};
-    ui.theme.hasTheme = false;
+    ui.defaultFont = Font{};
   } catch (...) {
   }
 }
@@ -481,33 +470,22 @@ void PopContainer() {
 
 } // namespace detail
 
-void UI::SetTheme(const UITheme &theme) {
-  if (!std::isfinite(theme.fontSize) || theme.fontSize <= 0.0f ||
-      !std::isfinite(theme.defaultPadding) || theme.defaultPadding < 0.0f ||
-      !std::isfinite(theme.defaultGap) || theme.defaultGap < 0.0f ||
-      !std::isfinite(theme.defaultCornerRadius) ||
-      theme.defaultCornerRadius < 0.0f) {
-    throw std::invalid_argument(
-      "UI theme sizes must be finite, with a positive font size."
-    );
-  }
-  UIState &ui = state();
-  ui.theme.theme = theme;
-  ui.theme.hasTheme = true;
-}
-
 void UI::Text(std::string_view text, const TextOptions &options) {
   UIState &ui = state();
   if (!ui.active) {
     throw std::logic_error("UI calls are only valid during a frame.");
   }
-  ensureFont(ui);
-  const float fontSize =
-    options.fontSize > 0.0f ? options.fontSize : ui.theme.theme.fontSize;
-  if (!std::isfinite(fontSize) || fontSize <= 0.0f) {
+  if (!std::isfinite(options.fontSize) || options.fontSize <= 0.0f) {
     throw std::invalid_argument(
       "UI::Text font size must be positive and finite."
     );
+  }
+  Font font;
+  if (options.font && *options.font) {
+    font = *options.font;
+  } else {
+    ensureDefaultFont(ui);
+    font = ui.defaultFont;
   }
   const std::size_t offset = ui.textArena.size();
   ui.textArena.append(text);
@@ -517,10 +495,9 @@ void UI::Text(std::string_view text, const TextOptions &options) {
       .kind = Node::Kind::Text,
       .textOffset = offset,
       .textLength = text.size(),
-      .font = ui.theme.theme.font,
-      .fontSize = fontSize,
-      .textColor =
-        options.color == 0 ? ui.theme.theme.textColor : options.color,
+      .font = std::move(font),
+      .fontSize = options.fontSize,
+      .textColor = options.color,
     }
   );
   Node &parent = ui.nodes[ui.stack.back()];

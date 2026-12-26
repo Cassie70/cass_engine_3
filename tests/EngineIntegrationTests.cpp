@@ -60,7 +60,7 @@ public:
         m_coati(
           asset("coati.png"), AnimatedSpriteOptions{.frame = {16.0f, 16.0f}}
         ),
-        m_font(Font2D::systemDefault()), m_level(makeLevel()) {
+        m_level(makeLevel()) {
     m_map.defineNineSlice(
       TestTile::Ground, {16, 17, 18, 32, 33, 34, 48, 49, 50}
     );
@@ -80,13 +80,6 @@ public:
     );
     m_coati.play(TestAnimation::Idle);
     m_coati.update(0.05f);
-
-    UI::SetTheme(
-      UITheme{
-        .font = m_font.handle(),
-        .fontSize = 16.0f,
-      }
-    );
   }
 
   int frames = 0;
@@ -94,7 +87,6 @@ public:
 private:
   TileMap2D m_map;
   AnimatedSprite m_coati;
-  Font2D m_font;
   TestLevel m_level;
   PhysicsWorld2D m_physics{PhysicsWorld2DOptions{
     .pixelsPerMeter = 80.0f,
@@ -126,12 +118,18 @@ private:
             .cornerRadius = 8.0f,
           },
           [&] {
-            UI::Text("Cass Engine 2D 🚀");
-            UI::Text("Physics: {} bodies", m_physics.bodyCount());
+            UI::Text("Cass Engine 2D 🚀", TextOptions{.fontSize = 16.0f});
+            UI::Text(
+              "Physics: {} bodies", TextOptions{.fontSize = 16.0f},
+              m_physics.bodyCount()
+            );
           }
         );
         UI::Spacer();
-        UI::Text("UI layout, render and physics integration");
+        UI::Text(
+          "UI layout, render and physics integration",
+          TextOptions{.fontSize = 16.0f}
+        );
       }
     );
     ++frames;

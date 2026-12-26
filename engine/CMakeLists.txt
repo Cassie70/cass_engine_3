@@ -12,10 +12,19 @@ set(FT_DISABLE_ZLIB OFF CACHE BOOL "" FORCE)
 set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 
+set(MSDFGEN_CORE_ONLY ON CACHE BOOL "" FORCE)
+set(MSDFGEN_BUILD_STANDALONE OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_USE_VCPKG OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_USE_SKIA OFF CACHE BOOL "" FORCE)
+set(MSDFGEN_DISABLE_SVG ON CACHE BOOL "" FORCE)
+set(MSDFGEN_DISABLE_PNG ON CACHE BOOL "" FORCE)
+set(MSDFGEN_DYNAMIC_RUNTIME ON CACHE BOOL "" FORCE)
+
 add_subdirectory(dependencies/glfw)
 add_subdirectory(dependencies/cass/json)
 add_subdirectory(dependencies/cass/physics)
 add_subdirectory(dependencies/freetype)
+add_subdirectory(dependencies/msdfgen)
 
 find_package(Vulkan REQUIRED)
 
@@ -249,6 +258,7 @@ target_link_libraries(engine_detail
   PRIVATE
     freetype
     glfw
+    msdfgen::msdfgen-core
   PUBLIC
     engine_core
 )

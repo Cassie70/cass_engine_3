@@ -58,7 +58,7 @@ struct LineProperties {
 };
 
 struct TextProperties {
-  FontHandle font{};
+  Font font{};
   std::string_view text{};
   Vec2 position{0.0f, 0.0f};
   float fontSize = 32.0f;

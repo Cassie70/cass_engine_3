@@ -34,6 +34,7 @@ struct VertexOutput {
   float2 uv : TEXCOORD0;
   float2 localCentered : TEXCOORD1;
   nointerpolation uint instanceIndex : INSTANCE_ID;
+  nointerpolation float2 msdfUnitRange : TEXCOORD2;
 };
 
 static const float2 kQuadCorners[6] = { float2(0.0, 0.0), float2(1.0, 0.0),
@@ -58,6 +59,16 @@ VertexOutput vertMain(uint vid: SV_VertexID, uint iid: SV_InstanceID) {
   output.uv = lerp(inst.uvMin, inst.uvMax, corner);
   output.localCentered = (corner - 0.5) * inst.size;
   output.instanceIndex = instanceIndex;
+  output.msdfUnitRange = float2(0.0, 0.0);
+  if (inst.mode == 3u) {
+    uint texW = 1;
+    uint texH = 1;
+    textures[NonUniformResourceIndex(inst.textureIndex)].GetDimensions(
+      texW, texH
+    );
+    output.msdfUnitRange =
+      float2(abs(inst.pxRange)) / float2(float(texW), float(texH));
+  }
   return output;
 }
 
@@ -149,40 +160,18 @@ float4 fragMain(VertexOutput input) : SV_Target {
   }
 
   if (inst.mode == 4u) {
-    float coverage =
+    float alpha =
       textures[NonUniformResourceIndex(inst.textureIndex)].Sample(input.uv).a;
-    float coverageGradient = length(float2(ddx(coverage), ddy(coverage)));
-    float signedDistance = (coverage - 0.5) / max(coverageGradient, 1e-5);
-    float fillAlpha = smoothstep(-0.5, 0.5, signedDistance);
-
-    if (inst.borderWidth > 0.0 && inst.borderColor.a > 0.0) {
-      float outlineAlpha =
-        smoothstep(-0.5, 0.5, signedDistance + inst.borderWidth);
-      if (outlineAlpha <= 0.001) {
-        discard;
-      }
-      float4 outlineColor =
-        float4(inst.borderColor.rgb, inst.borderColor.a * outlineAlpha);
-      float4 fillColor = float4(inst.color.rgb, inst.color.a * fillAlpha);
-      return lerp(outlineColor, fillColor, fillAlpha);
-    }
-
-    if (fillAlpha <= 0.001) {
+    if (alpha <= 0.001) {
       discard;
     }
-    return float4(inst.color.rgb, inst.color.a * fillAlpha);
+    return float4(inst.color.rgb, inst.color.a * alpha);
   }
 
   // Mode 3: MSDF Text (with optional outline)
-  uint texW = 1;
-  uint texH = 1;
-  textures[NonUniformResourceIndex(inst.textureIndex)].GetDimensions(
-    texW, texH
-  );
   float pxRange = abs(inst.pxRange);
-  float2 unitRange = float2(pxRange) / float2(float(texW), float(texH));
   float2 screenTexSize = float2(1.0) / max(fwidth(input.uv), float2(1e-6));
-  float screenPxRange = max(0.5 * dot(unitRange, screenTexSize), 1.0);
+  float screenPxRange = max(0.5 * dot(input.msdfUnitRange, screenTexSize), 1.0);
 
   float4 msd =
     textures[NonUniformResourceIndex(inst.textureIndex)].Sample(input.uv);

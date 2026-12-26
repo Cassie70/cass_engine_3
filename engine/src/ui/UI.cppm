@@ -1,6 +1,7 @@
 module;
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -38,17 +39,8 @@ enum class CrossAlign {
   End,
 };
 
-struct UITheme {
-  FontHandle font{};
-  float fontSize = 18.0f;
-  uint32_t textColor = 0xE8EDF5FF;
-  float defaultPadding = 12.0f;
-  float defaultGap = 8.0f;
-  float defaultCornerRadius = 8.0f;
-};
-
 struct ContainerOptions {
-  /// Negative selects the theme padding for Column and zero for Row.
+  /// Negative selects 12.0f for Column and 0.0f for Row.
   float padding = -1.0f;
   float gap = 8.0f;
   SizeRule width{};
@@ -61,8 +53,9 @@ struct ContainerOptions {
 };
 
 struct TextOptions {
-  float fontSize = 0.0f;
-  uint32_t color = 0x00000000;
+  float fontSize = 18.0f;
+  uint32_t color = 0xE8EDF5FF;
+  std::optional<Font> font = std::nullopt;
 };
 
 namespace detail {
@@ -83,8 +76,6 @@ inline constexpr SizeRule Fill = SizeRule::Fill();
 [[nodiscard]] inline constexpr SizeRule Fixed(float pixels) noexcept {
   return SizeRule::Fixed(pixels);
 }
-
-void SetTheme(const UITheme &theme);
 
 template <typename Body>
 void Column(const ContainerOptions &options, Body &&body) {
@@ -121,6 +112,14 @@ void Text(
   std::format_string<Args...> format, Args &&...args
 ) {
   Text(std::format(format, std::forward<Args>(args)...));
+}
+
+template <typename... Args>
+  requires(sizeof...(Args) > 0)
+void Text(
+  std::format_string<Args...> format, const TextOptions &options, Args &&...args
+) {
+  Text(std::format(format, std::forward<Args>(args)...), options);
 }
 
 void Spacer(const SizeRule &width = Hug, const SizeRule &height = Hug);
