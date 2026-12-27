@@ -45,7 +45,7 @@ struct ObjectKeyHash {
   return {std::type_index(type), id};
 }
 
-void requireFinite(Vec2 value, const char *what) {
+void requireFinite(Vector2<float> value, const char *what) {
   if (!std::isfinite(value.x) || !std::isfinite(value.y)) {
     throw std::invalid_argument(std::string(what) + " must be finite.");
   }
@@ -88,8 +88,8 @@ struct TileMap2D::Impl {
 
   struct Visual {
     std::uint64_t record = 0;
-    Vec2 position{};
-    Vec2 size{};
+    Vector2<float> position{};
+    Vector2<float> size{};
     std::uint32_t fixedCell = 0;
     bool hasFixedCell = false;
     std::uint32_t sourceCell = 0;
@@ -413,7 +413,8 @@ void TileMap2D::validateLevelPlacementImpl(
 
 void TileMap2D::addLevelTileImpl(
   const std::type_info &tileType, std::uint64_t tileId,
-  const std::type_info &layerType, std::uint64_t layerId, Vec2 topLeft
+  const std::type_info &layerType, std::uint64_t layerId,
+  Vector2<float> topLeft
 ) {
   const std::uint64_t record = requireRecord(tileType, tileId);
   const ObjectKey layerKey = makeKey(layerType, layerId);
@@ -574,7 +575,7 @@ void TileMap2D::draw() {
   }
 }
 
-Vec2 TileMap2D::tileSize() const noexcept {
+Vector2<float> TileMap2D::tileSize() const noexcept {
   return {m_impl->tileSize, m_impl->tileSize};
 }
 

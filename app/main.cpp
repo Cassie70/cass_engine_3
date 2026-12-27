@@ -8,6 +8,7 @@
 #include <iostream>
 #include <string>
 #include <variant>
+#include <cass_linear.hpp>
 
 import cass.engine.audio.audio_manager;
 import cass.engine.core.application;
@@ -29,6 +30,7 @@ import cass.engine.window.window_properties;
 import cass.engine.world.level2d;
 
 using namespace cass::engine;
+using cass::linear::Vector2;
 using namespace std::chrono_literals;
 
 namespace {
@@ -68,7 +70,7 @@ struct BodyStyle {
 
 struct DemoBody {
   BodyHandle handle{};
-  Vec2 respawn{};
+  Vector2<float> respawn{};
   BodyStyle style{};
 };
 
@@ -143,7 +145,7 @@ public:
     m_coatiFeetY = m_level.solids().front().y;
     m_ground = m_physics.addStaticBoxes(m_level.solids());
 
-    const Vec2 ballSpawn = m_physics.toMeters({100.0f, 16.0f});
+    const Vector2<float> ballSpawn = m_physics.toMeters({100.0f, 16.0f});
     trackBody(
       m_physics.addCircle(
         CircleBodyDesc{
@@ -156,7 +158,7 @@ public:
       ),
       ballSpawn, BodyStyle{.fill = 0x3B82F6FF, .border = 0x93C5FDFF}
     );
-    const Vec2 boxSpawn = m_physics.toMeters({272.0f, 0.0f});
+    const Vector2<float> boxSpawn = m_physics.toMeters({272.0f, 0.0f});
     trackBody(
       m_physics.addBox(
         BoxBodyDesc{
@@ -220,7 +222,9 @@ private:
     m_map.addLayer(WorldLayer::Foliage, {.z = -12.0f});
   }
 
-  void trackBody(BodyHandle handle, Vec2 respawn, BodyStyle style) {
+  void trackBody(
+    BodyHandle handle, Vector2<float> respawn, BodyStyle style
+  ) {
     m_bodies[m_bodyCount++] = DemoBody{
       .handle = handle,
       .respawn = respawn,

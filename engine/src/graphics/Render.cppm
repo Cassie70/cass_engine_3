@@ -25,12 +25,12 @@ struct PhysicsDebugDraw {
 
 struct AnimatedSpriteDrawOptions {
   /// World-pixel size. Zero selects the sheet's native frame size.
-  Vec2 size{0.0f, 0.0f};
+  Vector2<float> size{0.0f, 0.0f};
   bool flipX = false;
   bool flipY = false;
   /// Where `position` sits inside the sprite. The default is the bottom
   /// centre, i.e. the character's feet.
-  Vec2 anchor{0.5f, 1.0f};
+  Vector2<float> anchor{0.5f, 1.0f};
   float layer = 0.0f;
   uint32_t color = 0xFFFFFFFF;
   float rotation = 0.0f;
@@ -83,7 +83,7 @@ public:
   /// Draws the sampled frame(s) of an AnimatedSprite. The position is the
   /// anchor point: bottom-centre by default. It never advances animation time.
   static void AnimatedSprite(
-    const ::cass::engine::AnimatedSprite &sprite, Vec2 position,
+    const ::cass::engine::AnimatedSprite &sprite, Vector2<float> position,
     AnimatedSpriteDrawOptions options = {}
   );
 
@@ -101,7 +101,7 @@ public:
   );
 
   [[nodiscard]] static RenderStats Stats();
-  [[nodiscard]] static Vec2 ViewportSize();
+  [[nodiscard]] static Vector2<float> ViewportSize();
 
 private:
   static void enterWorld(const Camera2D *camera);

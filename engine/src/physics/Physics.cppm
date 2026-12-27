@@ -93,9 +93,9 @@ public:
   StaticColliderGroup addStaticBoxes(std::span<const PixelBox> boxes);
   void removeStaticBoxes(StaticColliderGroup group);
 
-  [[nodiscard]] Vec2 position(BodyHandle handle) const;
+  [[nodiscard]] Vector2<float> position(BodyHandle handle) const;
   [[nodiscard]] float rotation(BodyHandle handle) const;
-  [[nodiscard]] Vec2 linearVelocity(BodyHandle handle) const;
+  [[nodiscard]] Vector2<float> linearVelocity(BodyHandle handle) const;
   [[nodiscard]] float angularVelocity(BodyHandle handle) const;
   [[nodiscard]] bool isSleeping(BodyHandle handle) const;
   [[nodiscard]] const PhysicsShape &shape(BodyHandle handle) const;
@@ -112,21 +112,21 @@ public:
   /// Reuses `out` to avoid per-frame allocations in diagnostics/debug draw.
   void views(std::vector<PhysicsBodyView> &out) const;
 
-  void setPosition(BodyHandle handle, Vec2 position);
+  void setPosition(BodyHandle handle, Vector2<float> position);
   void setRotation(BodyHandle handle, float rotation);
-  void setLinearVelocity(BodyHandle handle, Vec2 velocity);
+  void setLinearVelocity(BodyHandle handle, Vector2<float> velocity);
   void setAngularVelocity(BodyHandle handle, float angularVelocity);
-  void applyForce(BodyHandle handle, Vec2 force);
-  void applyImpulse(BodyHandle handle, Vec2 impulse);
+  void applyForce(BodyHandle handle, Vector2<float> force);
+  void applyImpulse(BodyHandle handle, Vector2<float> impulse);
 
-  [[nodiscard]] Vec2 gravity() const noexcept;
-  void setGravity(Vec2 gravity);
+  [[nodiscard]] Vector2<float> gravity() const noexcept;
+  void setGravity(Vector2<float> gravity);
   [[nodiscard]] float pixelsPerMeter() const noexcept;
 
   /// Converts a point between render-world pixels (Y down) and physical
   /// metres (Y up). These helpers do not alter the simulation.
-  [[nodiscard]] Vec2 toPixels(Vec2 meters) const noexcept;
-  [[nodiscard]] Vec2 toMeters(Vec2 pixels) const noexcept;
+  [[nodiscard]] Vector2<float> toPixels(Vector2<float> meters) const noexcept;
+  [[nodiscard]] Vector2<float> toMeters(Vector2<float> pixels) const noexcept;
 
   /// Fixed-step accumulator. Call once per frame with the frame's seconds.
   void step(float deltaSeconds);

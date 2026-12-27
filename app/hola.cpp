@@ -1,104 +1,170 @@
-#include <exception>
-#include <iostream>
+#include <cass_linear.hpp>
+#include <cstdint>
+#include <random>
+#include <vector>
 
 import cass.engine.core.application;
-import cass.engine.window.window_properties;
-import cass.engine.event.event;
-import cass.engine.graphics.types;
+import cass.engine.graphics.render;
 
+using cass::linear::Vector2;
 using namespace cass::engine;
 
 struct Circle {
-  Vec2 position;
-  float radius;
-  uint32_t color;
-  Vec2 velocity;
-  bool isDragging;
-  float restitution;
+  Vector2<float> position;
+  Vector2<float> velocity = {0, 0};
+  float restitution = 0.9;
+  float radius = 10;
+  uint32_t color = 0xff0000ff;
 };
 
-class Prueba : public Application {
-private:
-  Circle c{{640, 50}, 20, 0xff0000ff};
-  float pixelPerMeter = 100;
-  float gravity = 9.81 * pixelPerMeter;
-  double mousePositionX = 0.0;
-  double mousePositionY = 0.0;
-  Vec2 dragOffset;
+class Simulation : public Application {
+  std::vector<Circle> circles;
+  float pixelsPerMeter = 100;
+  float gravity = 9.81;
+  float m_fpsTime = 0.0f;
+  int m_fpsFrames = 0;
+  std::string title;
 
 public:
-  Prueba(const WindowProperties &properties) : Application(properties) {
-    c.restitution = 0.9;
-    c.isDragging = false;
+  Simulation(const WindowProperties &properties) : Application(properties) {
+
+    title = properties.title;
+    std::mt19937 rng(std::random_device{}());
+
+    std::uniform_real_distribution<float> xDist(100, 1180);
+    std::uniform_real_distribution<float> yDist(50, 400);
+    std::uniform_real_distribution<float> velDist(-150, 150);
+
+    for (int i = 0; i < 2000; i++) {
+      circles.push_back({
+        .position = {xDist(rng), yDist(rng)},
+        .velocity = {velDist(rng), velDist(rng)},
+        .restitution = 0.9f,
+        .radius = 2.0f,
+      });
+    }
   }
 
 private:
   void onUpdate(float dt) override {
-    window.getCursorPosition(mousePositionX, mousePositionY);
-    Vec2 cursor(mousePositionX, mousePositionY);
+    for (auto &c : circles) {
+      c.velocity.y += gravity * pixelsPerMeter * dt;
+      c.position += c.velocity * dt;
 
-    if (c.isDragging) {
-      c.position = cursor + dragOffset;
-      c.velocity = {0, 0};
+      // Floor collision
+      float floor = window.getHeight() - c.radius;
+
+      if (c.position.y > floor) {
+        c.position.y = floor;
+        c.velocity.y = -c.velocity.y * c.restitution;
+      }
+
+      // Right wall
+      float right = window.getWidth() - c.radius;
+
+      if (c.position.x > right) {
+        c.position.x = right;
+        c.velocity.x = -c.velocity.x * c.restitution;
+      }
+
+      // Left wall
+      float left = c.radius;
+
+      if (c.position.x < left) {
+        c.position.x = left;
+        c.velocity.x = -c.velocity.x * c.restitution;
+      }
     }
 
-    float floor = window.getHeight() - c.radius;
+    // 2. Ball-to-ball collisions
+    for (int i = 0; i < circles.size(); i++) {
+      for (int j = i + 1; j < circles.size(); j++) {
+        auto &a = circles[i];
+        auto &b = circles[j];
 
-    c.velocity.y += gravity * dt;
-    c.position += c.velocity * dt;
+        Vector2<float> delta = b.position - a.position;
 
-    if (c.position.y > floor) {
-      c.position.y = floor;
-      c.velocity.y = -c.velocity.y * c.restitution;
+        float distanceSquared = delta.dot(delta);
+        float minDistance = a.radius + b.radius;
+        float minDistanceSquared = minDistance * minDistance;
+
+        if (distanceSquared >= minDistanceSquared)
+          continue;
+
+        // Avoid division by zero
+        if (distanceSquared < 0.0001f) {
+          delta = {1.0f, 0.0f};
+          distanceSquared = 1.0f;
+        }
+
+        // Approximate inverse square root (Newton-Raphson)
+        float invDistance = 1.0f / std::sqrt(distanceSquared);
+
+        Vector2<float> normal = delta * invDistance;
+
+        // Mass
+        float massA = a.radius * a.radius;
+        float massB = b.radius * b.radius;
+
+        float invMassA = 1.0f / massA;
+        float invMassB = 1.0f / massB;
+        float invMassSum = invMassA + invMassB;
+
+        // Positional correction
+        float distance = distanceSquared * invDistance;
+        float penetration = minDistance - distance;
+
+        a.position -= normal * (penetration * invMassA / invMassSum);
+        b.position += normal * (penetration * invMassB / invMassSum);
+
+        // Relative velocity
+        Vector2<float> relativeVelocity = b.velocity - a.velocity;
+
+        float velocityAlongNormal = relativeVelocity.dot(normal);
+
+        if (velocityAlongNormal > 0.0f)
+          continue;
+
+        // Restitution
+        float restitution = std::min(a.restitution, b.restitution);
+
+        // Impulse
+        float impulseMagnitude =
+          -(1.0f + restitution) * velocityAlongNormal / invMassSum;
+
+        Vector2<float> impulse = normal * impulseMagnitude;
+
+        a.velocity -= impulse * invMassA;
+        b.velocity += impulse * invMassB;
+      }
     }
-
-    Render::Circle(
-      CircleProperties{
+    // 3. Rendering
+    for (const Circle &c : circles) {
+      Render::Circle({
         .position = c.position,
         .radius = c.radius,
         .color = c.color,
-      }
-    );
+      });
+    }
+
+    updateTitle(dt);
   }
 
-  void onEvent(const Event &event) override {
-    dispatchEvent(
-      event,
-      [this](const MouseButtonPressedEvent &mouseEvent) {
-        if (mouseEvent.button != Mouse::Left)
-          return;
-
-        Vec2 cursor(mousePositionX, mousePositionY);
-        Vec2 distance = cursor - c.position;
-
-        if (distance.magnitude() <= c.radius) {
-          c.isDragging = true;
-          dragOffset = c.position - cursor;
-          c.velocity = {0, 0};
-        }
-      },
-      [this](const MouseButtonReleasedEvent &mouseEvent) {
-        if (mouseEvent.button == Mouse::Left) {
-          c.isDragging = false;
-        }
-      }
-    );
+  void updateTitle(float dt) {
+    m_fpsTime += dt;
+    ++m_fpsFrames;
+    if (m_fpsTime < 1.0f) {
+      return;
+    }
+    window.setTitle(title + " | FPS: " + std::to_string(m_fpsFrames));
+    m_fpsFrames = 0;
+    m_fpsTime = 0.0f;
   }
 };
 
 int main() {
-  try {
-    Prueba app(
-      WindowProperties{
-        .width = 1280,
-        .height = 720,
-        .title = "Prueba OMG",
-      }
-    );
-    app.run();
-  } catch (const std::exception &error) {
-    std::cerr << error.what() << '\n';
-    return 1;
-  }
+  Simulation s({.title = "Bolas"});
+
+  s.run();
   return 0;
 }

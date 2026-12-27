@@ -21,7 +21,7 @@ struct CircleShape {
 };
 
 struct BoxShape {
-  Vec2 halfExtents{0.5f, 0.5f};
+  Vector2<float> halfExtents{0.5f, 0.5f};
   /// Extra local rotation relative to the body's rotation, in radians.
   float rotation = 0.0f;
 };
@@ -38,10 +38,10 @@ struct PhysicsMaterial {
 struct BodyDesc {
   BodyType type = BodyType::Dynamic;
   /// Position of the body origin in metres (Y points up).
-  Vec2 position{0.0f, 0.0f};
+  Vector2<float> position{0.0f, 0.0f};
   float rotation = 0.0f;
   /// Metres per second.
-  Vec2 linearVelocity{0.0f, 0.0f};
+  Vector2<float> linearVelocity{0.0f, 0.0f};
   /// Radians per second.
   float angularVelocity = 0.0f;
   PhysicsShape shape = CircleShape{};
@@ -53,9 +53,9 @@ struct BodyDesc {
 /// Declarative options for the common circle case. A value omitted here keeps
 /// the default from the corresponding nested field above.
 struct CircleBodyDesc {
-  Vec2 position{0.0f, 0.0f};
+  Vector2<float> position{0.0f, 0.0f};
   float radius = 0.5f;
-  Vec2 linearVelocity{0.0f, 0.0f};
+  Vector2<float> linearVelocity{0.0f, 0.0f};
   float angularVelocity = 0.0f;
   float density = 1.0f;
   float friction = 0.5f;
@@ -65,11 +65,11 @@ struct CircleBodyDesc {
 };
 
 struct BoxBodyDesc {
-  Vec2 position{0.0f, 0.0f};
-  Vec2 halfExtents{0.5f, 0.5f};
+  Vector2<float> position{0.0f, 0.0f};
+  Vector2<float> halfExtents{0.5f, 0.5f};
   /// Full box orientation in radians. It is stored on the rigid body only.
   float rotation = 0.0f;
-  Vec2 linearVelocity{0.0f, 0.0f};
+  Vector2<float> linearVelocity{0.0f, 0.0f};
   float angularVelocity = 0.0f;
   float density = 1.0f;
   float friction = 0.5f;
@@ -110,9 +110,9 @@ enum class PhysicsViewShape {
 struct PhysicsView {
   /// Body origin (its centre for circles and boxes) in render-world pixels,
   /// with Y pointing down.
-  Vec2 position{0.0f, 0.0f};
+  Vector2<float> position{0.0f, 0.0f};
   /// Box only: full width and height in render-world pixels.
-  Vec2 size{0.0f, 0.0f};
+  Vector2<float> size{0.0f, 0.0f};
   /// Circle only: radius in render-world pixels.
   float radius = 0.0f;
   /// Rotation in render-world radians (clockwise in the Y-down world).

@@ -4,10 +4,12 @@
 #include <stdexcept>
 #include <variant>
 #include <vector>
+#include <cass_linear.hpp>
 
 import cass.engine.physics;
 
 using namespace cass::engine;
+using cass::linear::Vector2;
 
 namespace {
 
@@ -46,12 +48,12 @@ int main() {
     }
   );
 
-  const Vec2 metres = world.toMeters({80.0f, -160.0f});
+  const Vector2<float> metres = world.toMeters({80.0f, -160.0f});
   check(
     near(metres.x, 1.0f) && near(metres.y, 2.0f),
     "pixel-to-metre conversion applies scale and flips Y"
   );
-  const Vec2 pixels = world.toPixels({1.0f, 2.0f});
+  const Vector2<float> pixels = world.toPixels({1.0f, 2.0f});
   check(
     near(pixels.x, 80.0f) && near(pixels.y, -160.0f),
     "metre-to-pixel conversion is the inverse mapping"

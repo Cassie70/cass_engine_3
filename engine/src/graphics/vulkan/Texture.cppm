@@ -59,7 +59,7 @@ public:
   [[nodiscard]] std::uint32_t height() const noexcept override {
     return m_height;
   }
-  Vec2 getSize() const {
+  Vector2<float> getSize() const {
     return {static_cast<float>(m_width), static_cast<float>(m_height)};
   }
 

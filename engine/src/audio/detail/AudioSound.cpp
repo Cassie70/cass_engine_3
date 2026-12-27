@@ -152,7 +152,7 @@ void AudioSound::setLooping(bool looping) {
   ma_sound_set_looping(&m_sound, looping ? MA_TRUE : MA_FALSE);
 }
 
-void AudioSound::setPosition(const Vec3 &position) {
+void AudioSound::setPosition(const Vector3<float> &position) {
   if (!m_spatialized) {
     throw std::logic_error("Only spatialized mono sounds have a 3D position.");
   }

@@ -41,7 +41,7 @@ struct Node {
   Font font{};
   float fontSize = 18.0f;
   uint32_t textColor = 0xE8EDF5FF;
-  Vec2 measured{};
+  Vector2<float> measured{};
   bool textMeasured = false;
   RectF rect{};
   std::size_t firstChild = 0;
@@ -56,7 +56,7 @@ struct UIState {
   std::vector<Node> nodes;
   std::vector<std::size_t> stack;
   std::string textArena;
-  Vec2 viewport{};
+  Vector2<float> viewport{};
 
   void reset() {
     nodes.clear();
@@ -272,7 +272,7 @@ void measure(
         throw std::logic_error("UI label has no font.");
       }
       if (!node.textMeasured) {
-        const Vec2 natural = node.font.measureText(
+        const Vector2<float> natural = node.font.measureText(
           std::string_view(ui.textArena).substr(node.textOffset, node.textLength),
           node.fontSize, 0.0f, 1.0f, TextRenderMode::Bitmap
         );

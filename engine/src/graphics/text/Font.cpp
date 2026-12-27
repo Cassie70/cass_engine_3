@@ -547,7 +547,7 @@ struct Font::State {
       }
 
       if (packed) {
-        Vec2 atlasSize = info.atlasTexture->getSize();
+        Vector2<float> atlasSize = info.atlasTexture->getSize();
         info.uv.u0 += 1.0f / atlasSize.x;
         info.uv.v0 += 1.0f / atlasSize.y;
         info.uv.u1 -= 1.0f / atlasSize.x;
@@ -837,7 +837,8 @@ float Font::getDescender() const {
 }
 
 void Font::drawText(
-  std::string_view text, Vec2 position, float fontSize, const Color &color,
+  std::string_view text, Vector2<float> position, float fontSize,
+  const Color &color,
   const Color &outlineColor, float outlineWidth, float maxWidth,
   float lineSpacing, TextAlign align, float layer, TextRenderMode mode
 ) const {
@@ -1019,7 +1020,7 @@ void Font::drawText(
   }
 }
 
-Vec2 Font::measureText(
+Vector2<float> Font::measureText(
   std::string_view text, float fontSize, float maxWidth, float lineSpacing,
   TextRenderMode mode
 ) const {

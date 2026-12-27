@@ -29,7 +29,7 @@ public:
   void setVolume(float volume);
   void setPitch(float pitch);
   void setLooping(bool looping);
-  void setPosition(const Vec3 &position);
+  void setPosition(const Vector3<float> &position);
 
 private:
   ma_sound m_sound{};

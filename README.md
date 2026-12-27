@@ -190,7 +190,10 @@ por ejemplo `cass.engine.graphics.tilemap2d`, `cass.engine.physics` o
 `cass.engine.world.level2d`; no existe un módulo umbrella `cass.engine`. Las
 interfaces públicas viven en `engine/src`, agrupadas por física, gráficos,
 nivel, UI, audio y aplicación. Los detalles del renderer Vulkan y del backend
-físico no forman parte de la superficie pública.
+físico no forman parte de la superficie pública. La biblioteca de matemáticas
+lineales también está disponible directamente con `#include <cass_linear.hpp>`;
+por ejemplo, importa `cass::linear::Vector2` y usa `Vector2<float>` sin depender
+del alias `Vec2` del motor.
 
 Requisitos: CMake 3.28+, Ninja, Clang con `clang-scan-deps` y Vulkan 1.4.
 

@@ -126,17 +126,17 @@ void Render::exitClip() {
 }
 
 void Render::AnimatedSprite(
-  const ::cass::engine::AnimatedSprite &sprite, Vec2 position,
+  const ::cass::engine::AnimatedSprite &sprite, Vector2<float> position,
   AnimatedSpriteDrawOptions options
 ) {
   requireFrame("Render::AnimatedSprite");
   const AnimatedSpriteSample sample = sprite.sample();
   const SpriteSheetLayout &layout = sprite.layout();
-  const Vec2 native{
+  const Vector2<float> native{
     static_cast<float>(layout.grid().frameWidth),
     static_cast<float>(layout.grid().frameHeight),
   };
-  const Vec2 size = {
+  const Vector2<float> size = {
     options.size.x > 0.0f ? options.size.x : native.x,
     options.size.y > 0.0f ? options.size.y : native.y,
   };
@@ -186,9 +186,9 @@ void Render::Sprite(const SpriteProperties &properties) {
     );
   }
 
-  Vec2 size = properties.size;
+  Vector2<float> size = properties.size;
   if (size.x <= 0.0f && size.y <= 0.0f) {
-    Vec2 texSize = texture->size();
+    Vector2<float> texSize = texture->size();
     size.x = texSize.x * std::abs(properties.uv.u1 - properties.uv.u0);
     size.y = texSize.y * std::abs(properties.uv.v1 - properties.uv.v0);
   }
@@ -245,12 +245,12 @@ void Render::Circle(const CircleProperties &properties) {
 
 void Render::Line(const LineProperties &properties) {
   requireFrame("Render::Line");
-  const Vec2 delta = properties.end - properties.start;
+  const Vector2<float> delta = properties.end - properties.start;
   const float length = delta.magnitude();
   if (length <= 0.0f && properties.thickness <= 0.0f) {
     return;
   }
-  const Vec2 center = (properties.start + properties.end) * 0.5f;
+  const Vector2<float> center = (properties.start + properties.end) * 0.5f;
   const float angle = std::atan2(delta.y, delta.x);
 
   DrawInstanceData instance{};
@@ -323,7 +323,7 @@ RenderStats Render::Stats() {
   return activeRenderer().getStats();
 }
 
-Vec2 Render::ViewportSize() {
+Vector2<float> Render::ViewportSize() {
   requireFrame("Render::ViewportSize");
   return activeRenderer().getViewportSize();
 }

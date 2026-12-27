@@ -238,7 +238,7 @@ void AudioManager::SetSoundLoopingImpl(std::uint64_t sound, bool looping) {
 }
 
 void AudioManager::SetSoundPositionImpl(
-  std::uint64_t sound, const Vec3 &position
+  std::uint64_t sound, const Vector3<float> &position
 ) {
   active().getSound(sound).setPosition(position);
 }
@@ -257,13 +257,13 @@ void AudioManager::SetChannelVolumeImpl(
   active().getChannel({channelType, channelValue}).setVolume(volume);
 }
 
-void AudioManager::SetListenerPosition(const Vec3 &position) {
+void AudioManager::SetListenerPosition(const Vector3<float> &position) {
   ma_engine_listener_set_position(
     &active().engine, 0, position.x, position.y, position.z
   );
 }
 
-void AudioManager::SetListenerDirection(const Vec3 &direction) {
+void AudioManager::SetListenerDirection(const Vector3<float> &direction) {
   ma_engine_listener_set_direction(
     &active().engine, 0, direction.x, direction.y, direction.z
   );

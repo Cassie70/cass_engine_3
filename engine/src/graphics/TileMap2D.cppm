@@ -32,7 +32,7 @@ struct TileMap2DOptions {
 
 struct MapLayerOptions {
   float z = 0.0f;
-  Vec2 origin{0.0f, 0.0f};
+  Vector2<float> origin{0.0f, 0.0f};
 };
 
 /// A map owns its texture, tile catalogue, render layers and animation clock.
@@ -116,7 +116,7 @@ public:
   void update(float deltaSeconds);
   void draw();
 
-  [[nodiscard]] Vec2 tileSize() const noexcept;
+  [[nodiscard]] Vector2<float> tileSize() const noexcept;
   [[nodiscard]] float pixelsPerSourceCell() const noexcept;
   [[nodiscard]] double elapsedMs() const noexcept;
 
@@ -157,7 +157,8 @@ private:
   );
   void addLevelTileImpl(
     const std::type_info &tileType, std::uint64_t tileId,
-    const std::type_info &layerType, std::uint64_t layerId, Vec2 topLeft
+    const std::type_info &layerType, std::uint64_t layerId,
+    Vector2<float> topLeft
   );
   void addLevelRectImpl(
     const std::type_info &tileType, std::uint64_t tileId,

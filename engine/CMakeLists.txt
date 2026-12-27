@@ -242,6 +242,11 @@ foreach(lib engine_core engine_detail engine)
   )
 endforeach()
 
+# The linear math library is also part of the game-facing API.
+target_include_directories(engine PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/dependencies/cass/linear"
+)
+
 target_compile_definitions(
   engine_detail PRIVATE "CASS_SHADER_DIRECTORY=\"${SHADER_OUTPUT_DIR}\""
 )

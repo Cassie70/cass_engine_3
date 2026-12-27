@@ -19,7 +19,7 @@ public:
   );
 
   [[nodiscard]] bool valid() const noexcept { return static_cast<bool>(m_handle); }
-  [[nodiscard]] Vec2 size() const noexcept;
+  [[nodiscard]] Vector2<float> size() const noexcept;
 
   /// Opaque texture resource used by drawing APIs.
   [[nodiscard]] const TextureHandle &handle() const noexcept { return m_handle; }

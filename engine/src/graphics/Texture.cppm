@@ -18,7 +18,7 @@ public:
 
   [[nodiscard]] virtual std::uint32_t width() const noexcept = 0;
   [[nodiscard]] virtual std::uint32_t height() const noexcept = 0;
-  [[nodiscard]] Vec2 size() const noexcept {
+  [[nodiscard]] Vector2<float> size() const noexcept {
     return {static_cast<float>(width()), static_cast<float>(height())};
   }
 };

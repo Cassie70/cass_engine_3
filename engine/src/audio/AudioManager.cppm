@@ -130,7 +130,7 @@ public:
   template <auto Channel>
     requires std::is_enum_v<decltype(Channel)>
   static void
-  SetSoundPosition(AudioSoundHandle<Channel> sound, const Vec3 &position) {
+  SetSoundPosition(AudioSoundHandle<Channel> sound, const Vector3<float> &position) {
     SetSoundPositionImpl(sound.id(), position);
   }
 
@@ -148,8 +148,8 @@ public:
     );
   }
 
-  static void SetListenerPosition(const Vec3 &position);
-  static void SetListenerDirection(const Vec3 &direction);
+  static void SetListenerPosition(const Vector3<float> &position);
+  static void SetListenerDirection(const Vector3<float> &direction);
 
 private:
   static void CreateChannelImpl(
@@ -168,7 +168,7 @@ private:
   static void SetSoundVolumeImpl(std::uint64_t sound, float volume);
   static void SetSoundPitchImpl(std::uint64_t sound, float pitch);
   static void SetSoundLoopingImpl(std::uint64_t sound, bool looping);
-  static void SetSoundPositionImpl(std::uint64_t sound, const Vec3 &position);
+  static void SetSoundPositionImpl(std::uint64_t sound, const Vector3<float> &position);
   static void SetChannelVolumeImpl(
     std::type_index channelType, std::uint64_t channelValue, float volume
   );

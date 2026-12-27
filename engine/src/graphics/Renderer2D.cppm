@@ -28,13 +28,13 @@ enum class RenderMode : uint32_t {
 };
 
 struct alignas(16) DrawInstanceData {
-  Vec2 pos{0.0f, 0.0f};
-  Vec2 size{0.0f, 0.0f};
-  Vec2 uvMin{0.0f, 0.0f};
-  Vec2 uvMax{1.0f, 1.0f};
+  Vector2<float> pos{0.0f, 0.0f};
+  Vector2<float> size{0.0f, 0.0f};
+  Vector2<float> uvMin{0.0f, 0.0f};
+  Vector2<float> uvMax{1.0f, 1.0f};
   Color color{1.0f, 1.0f, 1.0f, 1.0f};
   Color borderColor{0.0f, 0.0f, 0.0f, 0.0f};
-  Vec2 pivot{0.0f, 0.0f};
+  Vector2<float> pivot{0.0f, 0.0f};
   float rotation = 0.0f;
   float cornerRadius = 0.0f;
   float borderWidth = 0.0f;
@@ -92,7 +92,7 @@ public:
   }
   VulkanTextureHandle getWhiteTexture() const { return m_whiteTexture; }
   RenderStats getStats() const { return m_lastFrameStats; }
-  Vec2 getViewportSize() const;
+  Vector2<float> getViewportSize() const;
 
 private:
   struct InstanceSortKey {
@@ -102,7 +102,7 @@ private:
   };
 
   struct DrawBatch {
-    Mat4 viewProj{};
+    Matrix4<float> viewProj{};
     vk::Rect2D scissor{};
     uint32_t startIndex = 0;
     uint32_t count = 0;
@@ -136,7 +136,7 @@ private:
   uint32_t m_currentFrame = 0;
 
   Color m_clearColor{0.08f, 0.09f, 0.12f, 1.0f};
-  Mat4 m_currentViewProj{};
+  Matrix4<float> m_currentViewProj{};
   std::vector<vk::Rect2D> m_clipStack;
   std::vector<DrawInstanceData> m_submitted;
   std::vector<InstanceSortKey> m_sortKeys;

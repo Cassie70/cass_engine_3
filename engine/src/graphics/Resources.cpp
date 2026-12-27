@@ -16,8 +16,8 @@ Texture2D::Texture2D(
   );
 }
 
-Vec2 Texture2D::size() const noexcept {
-  return m_handle ? m_handle->size() : Vec2{};
+Vector2<float> Texture2D::size() const noexcept {
+  return m_handle ? m_handle->size() : Vector2<float>{};
 }
 
 } // namespace cass::engine

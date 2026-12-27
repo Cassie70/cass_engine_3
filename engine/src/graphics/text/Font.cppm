@@ -45,14 +45,15 @@ public:
   void addFallback(const Font &fallback);
 
   void drawText(
-    std::string_view text, Vec2 position, float fontSize, const Color &color,
+    std::string_view text, Vector2<float> position, float fontSize,
+    const Color &color,
     const Color &outlineColor = Color::Transparent(), float outlineWidth = 0.0f,
     float maxWidth = 0.0f, float lineSpacing = 1.0f,
     TextAlign align = TextAlign::Left, float layer = 0.0f,
     TextRenderMode mode = TextRenderMode::MSDF
   ) const;
 
-  [[nodiscard]] Vec2 measureText(
+  [[nodiscard]] Vector2<float> measureText(
     std::string_view text, float fontSize, float maxWidth = 0.0f,
     float lineSpacing = 1.0f, TextRenderMode mode = TextRenderMode::MSDF
   ) const;

@@ -34,11 +34,11 @@ namespace {
 std::atomic<std::uint64_t> g_nextWorldId{1};
 std::atomic<std::uint64_t> g_nextGeneration{1};
 
-[[nodiscard]] Vector2<double> toPhysVec(Vec2 v) {
+[[nodiscard]] Vector2<double> toPhysVec(Vector2<float> v) {
   return {static_cast<double>(v.x), static_cast<double>(v.y)};
 }
 
-[[nodiscard]] Vec2 toEngineVec(Vector2<double> v) {
+[[nodiscard]] Vector2<float> toEngineVec(Vector2<double> v) {
   return {static_cast<float>(v.x), static_cast<float>(v.y)};
 }
 
@@ -88,7 +88,7 @@ std::atomic<std::uint64_t> g_nextGeneration{1};
   );
 }
 
-void validateFinite(Vec2 value, const char *what) {
+void validateFinite(Vector2<float> value, const char *what) {
   if (!std::isfinite(value.x) || !std::isfinite(value.y)) {
     throw std::invalid_argument(std::string(what) + " must be finite.");
   }
@@ -544,7 +544,7 @@ void PhysicsWorld2D::removeStaticBoxes(StaticColliderGroup group) {
   m_impl->statistics.bodyCount = m_impl->aliveCount();
 }
 
-Vec2 PhysicsWorld2D::position(BodyHandle handle) const {
+Vector2<float> PhysicsWorld2D::position(BodyHandle handle) const {
   return toEngineVec(m_impl->require(handle).body.position);
 }
 
@@ -552,7 +552,7 @@ float PhysicsWorld2D::rotation(BodyHandle handle) const {
   return static_cast<float>(m_impl->require(handle).body.rotation);
 }
 
-Vec2 PhysicsWorld2D::linearVelocity(BodyHandle handle) const {
+Vector2<float> PhysicsWorld2D::linearVelocity(BodyHandle handle) const {
   return toEngineVec(m_impl->require(handle).body.linearVelocity);
 }
 
@@ -632,7 +632,7 @@ std::vector<PhysicsBodyView> PhysicsWorld2D::views() const {
   return result;
 }
 
-void PhysicsWorld2D::setPosition(BodyHandle handle, Vec2 value) {
+void PhysicsWorld2D::setPosition(BodyHandle handle, Vector2<float> value) {
   validateFinite(value, "Body position");
   auto &entry = m_impl->require(handle);
   entry.body.position = toPhysVec(value);
@@ -648,7 +648,9 @@ void PhysicsWorld2D::setRotation(BodyHandle handle, float value) {
   entry.body.wake();
 }
 
-void PhysicsWorld2D::setLinearVelocity(BodyHandle handle, Vec2 value) {
+void PhysicsWorld2D::setLinearVelocity(
+  BodyHandle handle, Vector2<float> value
+) {
   validateFinite(value, "Body velocity");
   auto &entry = m_impl->require(handle);
   entry.body.linearVelocity = toPhysVec(value);
@@ -664,25 +666,25 @@ void PhysicsWorld2D::setAngularVelocity(BodyHandle handle, float value) {
   entry.body.wake();
 }
 
-void PhysicsWorld2D::applyForce(BodyHandle handle, Vec2 value) {
+void PhysicsWorld2D::applyForce(BodyHandle handle, Vector2<float> value) {
   validateFinite(value, "Force");
   auto &entry = m_impl->require(handle);
   entry.body.wake();
   entry.body.applyForce(toPhysVec(value));
 }
 
-void PhysicsWorld2D::applyImpulse(BodyHandle handle, Vec2 value) {
+void PhysicsWorld2D::applyImpulse(BodyHandle handle, Vector2<float> value) {
   validateFinite(value, "Impulse");
   auto &entry = m_impl->require(handle);
   entry.body.wake();
   entry.body.linearVelocity += toPhysVec(value) * entry.body.inverseMass();
 }
 
-Vec2 PhysicsWorld2D::gravity() const noexcept {
+Vector2<float> PhysicsWorld2D::gravity() const noexcept {
   return {m_impl->options.gravityX, m_impl->options.gravityY};
 }
 
-void PhysicsWorld2D::setGravity(Vec2 value) {
+void PhysicsWorld2D::setGravity(Vector2<float> value) {
   validateFinite(value, "Gravity");
   m_impl->options.gravityX = value.x;
   m_impl->options.gravityY = value.y;
@@ -692,14 +694,14 @@ float PhysicsWorld2D::pixelsPerMeter() const noexcept {
   return m_impl->options.pixelsPerMeter;
 }
 
-Vec2 PhysicsWorld2D::toPixels(Vec2 meters) const noexcept {
+Vector2<float> PhysicsWorld2D::toPixels(Vector2<float> meters) const noexcept {
   return {
     meters.x * m_impl->options.pixelsPerMeter,
     -meters.y * m_impl->options.pixelsPerMeter,
   };
 }
 
-Vec2 PhysicsWorld2D::toMeters(Vec2 pixels) const noexcept {
+Vector2<float> PhysicsWorld2D::toMeters(Vector2<float> pixels) const noexcept {
   return {
     pixels.x / m_impl->options.pixelsPerMeter,
     -pixels.y / m_impl->options.pixelsPerMeter,

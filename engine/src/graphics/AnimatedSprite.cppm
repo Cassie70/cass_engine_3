@@ -28,7 +28,7 @@ struct AnimationDesc {
 };
 
 struct AnimatedSpriteOptions {
-  Vec2 frame{16.0f, 16.0f};
+  Vector2<float> frame{16.0f, 16.0f};
   std::uint32_t marginX = 0;
   std::uint32_t marginY = 0;
   std::uint32_t spacingX = 0;

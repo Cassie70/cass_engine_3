@@ -6,18 +6,16 @@ export module cass.engine.graphics.types;
 
 export namespace cass::engine {
 
-using Vec2 = cass::linear::Vector2<float>;
-using Vec3 = cass::linear::Vector3<float>;
-using Vec4 = cass::linear::Vector4<float>;
-using Mat4 = cass::linear::Matrix4<float>;
+using cass::linear::Matrix4;
+using cass::linear::Vector2;
+using cass::linear::Vector3;
+using cass::linear::Vector4;
 
 struct Color {
   float r = 1.0f;
   float g = 1.0f;
   float b = 1.0f;
   float a = 1.0f;
-
-  constexpr Vec4 toVec4() const { return Vec4(r, g, b, a); }
 
   static constexpr Color Transparent() { return {0.0f, 0.0f, 0.0f, 0.0f}; }
 

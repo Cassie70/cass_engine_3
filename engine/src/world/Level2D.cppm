@@ -66,7 +66,7 @@ public:
   }
 
   /// Declares one ordinary tile at its top-left pixel position.
-  void add(TileId tile, Vec2 topLeft) {
+  void add(TileId tile, Vector2<float> topLeft) {
     (void)tileValue(tile);
     requireFinite(topLeft);
     requireActiveLayer();
@@ -148,7 +148,7 @@ private:
     return value;
   }
 
-  static void requireFinite(Vec2 value) {
+  static void requireFinite(Vector2<float> value) {
     if (!std::isfinite(value.x) || !std::isfinite(value.y)) {
       throw std::invalid_argument("Level2D values must be finite.");
     }

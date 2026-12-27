@@ -26,7 +26,7 @@ namespace {
 constexpr uint32_t kInitialInstanceCapacity = 16384;
 
 struct DrawPushConstants {
-  Mat4 viewProj;
+  Matrix4<float> viewProj;
   uint32_t instanceOffset;
 };
 
@@ -68,7 +68,7 @@ Renderer2D::~Renderer2D() {
   m_ctx.flushAllDeferredDeletions();
 }
 
-Vec2 Renderer2D::getViewportSize() const {
+Vector2<float> Renderer2D::getViewportSize() const {
   auto ext = m_swapchain.getExtent();
   return {static_cast<float>(ext.width), static_cast<float>(ext.height)};
 }
@@ -329,7 +329,7 @@ void Renderer2D::startNewBatchIfNeeded() {
   if (!m_batches.empty()) {
     auto &back = m_batches.back();
     bool sameView =
-      std::memcmp(&back.viewProj, &m_currentViewProj, sizeof(Mat4)) == 0;
+      std::memcmp(&back.viewProj, &m_currentViewProj, sizeof(Matrix4<float>)) == 0;
     bool sameScissor = (back.scissor == scissor);
     if (sameView && sameScissor) {
       return;
